@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music practice</title>
+<meta name="description" content="Free practice apps for guitar and piano: timed routines, a metronome that speeds up, how-to guides and progress log. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111214'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ffb224'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#111214;--panel:#1a1c1f;--raise:#25282c;--line:#34383d;--edge:#6d737b;--text:#f3f1ea;--dim:#aeaea8;--amber:#ffb224;--on-amber:#1b1200;
+  --num:"Bahnschrift","DIN Alternate","Roboto Condensed",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:17px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+main{max-width:980px;width:100%;margin:0 auto;padding:56px 24px 40px;flex:1}
+h1{font:600 clamp(36px,6vw,56px)/1.1 var(--num);margin-bottom:12px}
+h2{font:600 26px/1.2 var(--num)}
+.lead{color:var(--dim);font-size:19px;max-width:60ch;margin-bottom:40px}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+a.app{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;color:inherit;text-decoration:none}
+a.app:hover,a.app:focus-visible{border-color:var(--amber);outline:none}
+a.app svg{width:100%;height:auto;display:block;border-radius:8px}
+ul{padding-left:1.2em;color:var(--dim)}
+li{margin:3px 0}
+.go{align-self:flex-start;margin-top:auto;background:var(--amber);color:var(--on-amber);font-weight:600;border-radius:8px;padding:10px 18px}
+.notes{margin-top:40px;color:var(--dim);font-size:15px;max-width:70ch}
+.notes p{margin-bottom:8px}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:14px;text-align:center;padding:16px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Music practice</h1>
+  <p class="lead">Plan a practice session, follow it with a metronome that speeds up as you improve, and keep a log of your progress. Everything runs in your browser, with nothing to install and no account.</p>
+  <div class="apps">
+    <a class="app" href="guitar-practice.html">
+      <svg viewBox="0 0 300 92" aria-hidden="true">
+        <rect width="300" height="92" fill="#25282c"/>
+        <g stroke="#8b8982" stroke-width="2"><line x1="20" y1="10" x2="20" y2="82" stroke-width="6"/><line x1="76" y1="10" x2="76" y2="82"/><line x1="132" y1="10" x2="132" y2="82"/><line x1="188" y1="10" x2="188" y2="82"/><line x1="244" y1="10" x2="244" y2="82"/></g>
+        <g stroke="#b9b4a8"><line x1="20" y1="11" x2="300" y2="11"/><line x1="20" y1="25" x2="300" y2="25"/><line x1="20" y1="39" x2="300" y2="39"/><line x1="20" y1="53" x2="300" y2="53"/><line x1="20" y1="67" x2="300" y2="67" stroke-width="1.6"/><line x1="20" y1="81" x2="300" y2="81" stroke-width="2"/></g>
+        <circle cx="104" cy="53" r="9" fill="#ffb224"/><circle cx="160" cy="39" r="9" fill="#f3f1ea"/><circle cx="160" cy="25" r="9" fill="#f3f1ea"/><circle cx="216" cy="67" r="9" fill="#f3f1ea"/>
+      </svg>
+      <h2>Guitar practice</h2>
+      <ul>
+        <li>Timed routines with rests and a speed-up metronome</li>
+        <li>Chord and scale diagrams, with the five scale positions boxed</li>
+        <li>Fretboard drills: note names (six levels) and triad inversions</li>
+        <li>Random key and chord prompts, how-to guides, progress log</li>
+      </ul>
+      <span class="go">Open guitar practice</span>
+    </a>
+    <a class="app" href="piano-practice.html">
+      <svg viewBox="0 0 300 92" aria-hidden="true">
+        <rect width="300" height="92" fill="#e9e6de"/>
+        <g stroke="#111214" stroke-width="1.5"><line x1="30" y1="0" x2="30" y2="92"/><line x1="60" y1="0" x2="60" y2="92"/><line x1="90" y1="0" x2="90" y2="92"/><line x1="120" y1="0" x2="120" y2="92"/><line x1="150" y1="0" x2="150" y2="92"/><line x1="180" y1="0" x2="180" y2="92"/><line x1="210" y1="0" x2="210" y2="92"/><line x1="240" y1="0" x2="240" y2="92"/><line x1="270" y1="0" x2="270" y2="92"/></g>
+        <g fill="#1b1c1f"><rect x="20" y="0" width="19" height="56" rx="2"/><rect x="51" y="0" width="19" height="56" rx="2"/><rect x="111" y="0" width="19" height="56" rx="2"/><rect x="141" y="0" width="19" height="56" rx="2"/><rect x="171" y="0" width="19" height="56" rx="2"/><rect x="231" y="0" width="19" height="56" rx="2"/><rect x="261" y="0" width="19" height="56" rx="2"/></g>
+        <circle cx="15" cy="74" r="9" fill="#ffb224"/><circle cx="75" cy="74" r="9" fill="#ffb224"/><circle cx="135" cy="74" r="9" fill="#ffb224"/><circle cx="195" cy="74" r="9" fill="#74c8ff"/>
+      </svg>
+      <h2>Piano practice</h2>
+      <ul>
+        <li>Scales, chords, arpeggios and progressions in all 12 keys</li>
+        <li>Keyboard diagrams with standard fingering, plus staff notation</li>
+        <li>Listen: hear any pattern played in time with the click</li>
+        <li>Optional MIDI keyboard: “Wait for me” or timing scores</li>
+      </ul>
+      <span class="go">Open piano practice</span>
+    </a>
+  </div>
+  <div class="notes">
+    <p><b>Your data stays in your browser.</b> Routines and practice logs are saved on this device only. To move them to another computer or browser, use Export and Import on each app’s Progress screen.</p>
+    <p>Works best in Chrome or Edge on a computer. MIDI keyboards need Chrome or Edge.</p>
+  </div>
+</main>
+<footer>Each app is a single HTML file and also works offline: save the page and open it from your computer.</footer>
+</body>
+</html>

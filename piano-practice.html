@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano practice</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111214'/%3E%3Crect x='5' y='6' width='6.500' height='20' rx='1' fill='%23eee'/%3E%3Crect x='12.750' y='6' width='6.500' height='20' rx='1' fill='%23ffb224'/%3E%3Crect x='20.500' y='6' width='6.500' height='20' rx='1' fill='%23eee'/%3E%3Cpath d='M10 6h4v11h-4zM18 6h4v11h-4z' fill='%23111214'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#111214; --panel:#1a1c1f; --raise:#25282c; --line:#34383d; --edge:#6d737b;
+  --text:#f3f1ea; --dim:#aeaea8; --amber:#ffb224; --on-amber:#1b1200; --bad:#ff8672;
+  --num:"Bahnschrift","DIN Alternate","Roboto Condensed",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+html{scrollbar-gutter:stable}
+body{background:var(--bg);color:var(--text);font:16px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+h1,h2,h3,p{margin:0}
+h1{font:600 30px/1.15 var(--num)}
+h2{font:600 20px/1.25 var(--num)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px;white-space:nowrap}
+button:hover{border-color:var(--edge)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--amber);border-color:var(--amber);color:var(--on-amber);font-weight:600}
+button.primary:hover{background:#ffc455}
+button.quiet{background:none;border-color:transparent;color:var(--dim)}
+button.quiet:hover{color:var(--text);background:var(--raise)}
+button.icon{padding:0;width:38px;min-height:38px;display:inline-grid;place-items:center;flex:none}
+button.icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:8px 10px;min-height:40px;max-width:100%}
+input[type=number]{width:84px;font-family:var(--num)}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--amber);margin:0;flex:none}
+input[type=range]{accent-color:var(--amber);padding:0;border:0;background:none}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
+label.f>*{color:var(--text);font-size:16px}
+label.c{display:flex;align-items:center;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.mid{align-items:center}
+.grow{flex:1;min-width:0}
+.dim{color:var(--dim)}
+.small{font-size:14px}
+.err{color:var(--bad)}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.stack{display:flex;flex-direction:column;gap:16px}
+
+header{display:flex;align-items:center;gap:4px;padding:8px 24px;border-bottom:1px solid var(--line)}
+header nav{display:flex;gap:4px;flex:1;overflow-x:auto}
+header nav button{background:none;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--dim);font:600 17px var(--num)}
+header nav button:hover{color:var(--text)}
+header nav button[aria-current=page]{color:var(--text);border-color:var(--amber)}
+main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:28px 24px 40px}
+#warn{background:#4a1d15;padding:10px 24px}
+#warn:empty{display:none}
+
+/* Plan */
+.plan{display:grid;grid-template-columns:210px minmax(0,1fr);gap:36px}
+.plan aside{display:flex;flex-direction:column;gap:4px}
+.plan aside h2{margin-bottom:6px}
+.rt{text-align:left;background:none;border-color:transparent;white-space:normal;display:block}
+.rt[aria-pressed=true]{background:var(--raise);border-color:var(--line)}
+.rt span{display:block;font-size:14px;color:var(--dim)}
+.title{font:600 30px/1.15 var(--num);background:none;border-color:transparent;padding:4px 8px;margin-left:-8px;width:100%}
+.title:hover{border-color:var(--line)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:none;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--amber);color:var(--on-amber);font-weight:600}
+.seg button:focus-visible{outline-offset:-3px}
+
+/* The session drawn as piano keys: one white key per exercise, black keys at the rests */
+.neck{position:relative;display:flex;height:74px;border-radius:3px 3px 8px 8px;overflow:hidden;border:1px solid var(--line);background:#dedad0;color:#111214}
+.neck>div{position:relative;flex-basis:0;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px}
+.neck .wire{flex-shrink:0;min-width:2px;background:#55524b;padding:0}
+.neck .wire::after{content:"";position:absolute;top:0;left:50%;width:22px;height:54%;margin-left:-11px;background:#111214;border-radius:0 0 4px 4px;z-index:1}
+.neck .free{background:var(--bg);border-left:2px solid #55524b}
+.neck .tag{position:relative;z-index:2;padding:1px 9px;border-radius:99px;font-size:13px;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.neck .now .tag{background:#111214;color:var(--amber);font-weight:600}
+.neck .fill{position:absolute;left:0;top:0;bottom:0;background:var(--amber);opacity:.75}
+.neck .limit{position:absolute;top:0;bottom:0;width:3px;background:#d3361c;z-index:3}
+.neck.slim{height:52px}
+
+.ex{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--line)}
+.ex:last-child{border-bottom:1px solid var(--line)}
+.ex.over{background:var(--raise)}
+.ex.drag{opacity:.4}
+.ex .grip{cursor:grab;color:var(--edge);padding:8px 4px;line-height:1;user-select:none}
+.ex .name{font-weight:600;overflow-wrap:anywhere}
+.ex .len{font:600 20px var(--num);min-width:56px;text-align:right}
+.acts{display:flex}
+
+/* Practice */
+.stage{display:flex;flex-direction:column;gap:18px}
+.stage .name{font:600 clamp(28px,4.4vw,56px)/1.1 var(--num);overflow-wrap:anywhere}
+.big{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 40px;flex-wrap:wrap}
+.big .n{font:600 clamp(84px,15vw,210px)/.86 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big .bpm .n{color:var(--amber)}
+.big .cap{margin-top:12px;color:var(--dim);font-size:17px}
+.beats{display:flex;gap:14px;align-items:center;min-height:46px;flex-wrap:wrap}
+.beat{width:30px;height:30px;border-radius:50%;border:2px solid var(--edge);background:none;padding:0;min-height:0}
+.beat.l2{border-radius:5px;transform:rotate(45deg);width:27px;height:27px;border-color:var(--text)}
+.beat.l0{border-style:dashed;opacity:.55}
+.beat.on{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 6px rgba(255,178,36,.22)}
+.beats.ci .beat.on{background:var(--text);border-color:var(--text)}
+button.beat:hover{border-color:var(--amber)}
+.prompt{display:flex;align-items:baseline;gap:28px}
+.prompt b{font:600 clamp(60px,9vw,130px)/1 var(--num)}
+.prompt span{font:600 24px var(--num);color:var(--dim);min-height:1em}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl .primary{min-width:130px;min-height:54px;font-size:19px}
+.ctl .sp{width:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card:empty{display:none}
+.mini{display:flex;gap:14px;align-items:center}
+body.full header{display:none}
+body.full main{max-width:none;padding:24px 4vw}
+@media (min-width:1000px){
+  body.full .stage .name{font-size:min(5vw,9vh)}
+  body.full .big .n{font-size:min(18vw,42vh)}
+  body.full .big .cap,body.full .stage p{font-size:24px}
+  body.full .beats{gap:28px;min-height:84px;padding-left:8px}
+  body.full .beat{width:58px;height:58px;border-width:3px}
+  body.full .beat.l2{width:50px;height:50px}
+}
+
+/* Guides */
+.guide{max-width:76ch}
+.guide ol{margin:0 0 12px;padding-left:1.7em}
+.guide li{margin:0 0 7px;padding-left:4px}
+.guide li::marker{color:var(--amber);font:600 1em var(--num)}
+.guide .tab{font:15px/1.35 Consolas,"Cascadia Mono",monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0 0 14px;overflow-x:auto;max-width:100%}
+.guide .tip-line{display:flex;gap:14px;margin:0 0 7px}
+.guide .tip-line b{flex:none;width:76px}
+@media (min-width:1000px){
+  .stage .guide{columns:2;column-gap:48px;max-width:none}
+  .stage .guide li,.stage .guide .tab,.stage .guide .tip-line{break-inside:avoid}
+  .stage .guide .tab{font-size:14px}
+}
+body.full .guide{font-size:21px}
+body.full .guide .tab{font-size:19px}
+body.full .guide .tip-line{font-size:21px}
+body.full .guide .tip-line b{width:104px}
+
+/* Smaller numbers while the guide is open, so both fit on one screen */
+.stage:has(.guide){gap:14px}
+.stage:has(.guide) .name{font-size:clamp(26px,3.2vw,40px)}
+.stage:has(.guide) .big .n{font-size:clamp(72px,9vw,116px)}
+.stage:has(.guide) .big .cap{margin-top:6px}
+@media (min-width:1000px){
+  body.full .stage:has(.guide) .name{font-size:min(3.4vw,6vh)}
+  body.full .stage:has(.guide) .big .n{font-size:min(11vw,19vh)}
+  body.full .stage:has(.guide) .beats{min-height:62px}
+  body.full .stage:has(.guide) .beat{width:40px;height:40px}
+  body.full .stage:has(.guide) .beat.l2{width:35px;height:35px}
+}
+
+/* Keyboard, staff and pattern panel */
+.panel{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+.chips button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
+.key{fill:#e9e6de;stroke:#111214;stroke-width:1.5;cursor:pointer}
+.key.bk{fill:#1b1c1f;stroke:#6d737b}
+.key:hover{fill:#fff}.key.bk:hover{fill:#33363b}
+.key.next{fill:#ffe1a3}.key.bk.next{fill:#8a6215}
+.key.litR{fill:#ffcf70}.key.bk.litR{fill:#c98500}
+.key.litL{fill:#aee0ff}.key.bk.litL{fill:#2b86bd}
+.key.held{fill:#b9b4a8}.key.bk.held{fill:#6d737b}
+.key.ok{fill:#8fdca3}.key.bk.ok{fill:#2f9a4c}
+.key.bad{fill:#ff9d8c}.key.bk.bad{fill:#c8442d}
+.mark{font-size:20px;font-weight:700;fill:#8fdca3}.mark.bad{fill:var(--bad)}
+.oct{font-size:12px;fill:#55524b;pointer-events:none}
+.kb svg{touch-action:pan-x;user-select:none}
+.staff{color:var(--text)}
+.staff .ev.on.R{color:#ffb224}.staff .ev.on.L{color:#74c8ff}
+
+.tempo{gap:10px 28px}
+.stage:has(.panel){gap:12px}
+.stage:has(.panel) .name{font-size:clamp(24px,2.600vw,34px)}
+.stage:has(.panel) .big .n{font-size:clamp(52px,6vw,84px)}
+.stage:has(.panel) .big .cap{margin-top:4px}
+@media (min-width:700px){
+  body.full .stage:has(.panel) .name{font-size:min(2.600vw,4.500vh)}
+  body.full .stage:has(.panel) .big .n{font-size:min(7vw,11vh)}
+  body.full .stage:has(.panel) .big .cap{font-size:18px}
+  body.full .stage:has(.panel) .kb svg{max-width:100%!important;max-height:25vh}
+  body.full .stage:has(.panel) .panel p{font-size:16px}
+}
+
+/* Progress */
+.stats{display:flex;flex-wrap:wrap;gap:16px 56px}
+.stats b{display:block;font:600 46px/1 var(--num)}
+table{border-collapse:collapse;width:100%}
+th{font-size:14px;font-weight:400;color:var(--dim);text-align:left}
+th,td{padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right}
+td button{white-space:normal;text-align:left}
+td button[aria-pressed=true]{color:var(--amber)}
+.scroll{overflow-x:auto}
+.chart{position:relative}
+.chart svg{display:block;width:100%}
+.tip{position:absolute;pointer-events:none;background:var(--raise);border:1px solid var(--edge);border-radius:6px;padding:5px 9px;font-size:14px;white-space:nowrap;transform:translate(-50%,-125%)}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{padding:12px 4px;cursor:pointer}
+.entry{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:8px 4px}
+.entry .grow{min-width:170px}
+.entry input[type=text]{flex:1 1 180px}
+
+/* Dock */
+#dock{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);z-index:5}
+#dock>div{max-width:1180px;margin:0 auto;padding:10px 24px}
+#dock .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dock .bpm{font:600 34px/1 var(--num);min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+#dock .beats{gap:9px;min-height:30px;margin-left:8px}
+#dock .beats .beat{width:18px;height:18px}
+#dock .beats .beat.l2{width:16px;height:16px}
+#dock .opts{max-height:60vh;overflow:auto;padding-bottom:16px}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--edge);border-radius:12px;padding:24px;width:min(680px,94vw);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{margin-bottom:16px}
+dialog .foot{position:sticky;bottom:-24px;margin:20px -24px -24px;padding:14px 24px;justify-content:flex-end;background:var(--panel);border-top:1px solid var(--line)}
+fieldset{border:0;border-top:1px solid var(--line);padding:16px 0 0;margin:0;min-width:0}
+legend{font:600 17px var(--num);padding:0 10px 0 0}
+kbd{font:600 14px var(--num);background:var(--raise);border:1px solid var(--edge);border-radius:5px;padding:2px 8px}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--text);color:#111;border-radius:8px;padding:10px 16px;display:flex;gap:14px;align-items:center;z-index:20;max-width:92vw}
+#toast:empty{display:none}
+#toast button{background:none;border:0;color:#6b4300;font-weight:700;min-height:0;padding:2px 4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+svg text{font-family:var(--num)}
+svg text{user-select:none}
+
+@media (max-width:800px){
+  .plan{grid-template-columns:minmax(0,1fr);gap:24px}
+  header{gap:0}header nav button{padding:8px 9px}
+  main{padding:20px 16px 32px}
+  header,#dock>div{padding-left:12px;padding-right:12px}
+  .ex{flex-wrap:wrap}.ex .grow{flex-basis:55%}.ex .acts{width:100%;justify-content:flex-end}
+  .ctl .sp{display:none}
+}
+@media (max-width:480px){#helpBtn{display:none}}
+@media (prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<header><nav id="nav" aria-label="Screens"></nav><button class="quiet" id="helpBtn">Shortcuts</button></header>
+<div id="warn" role="alert"></div>
+<main id="main"></main>
+<div id="dock"></div>
+<div id="toast" role="status"></div>
+<div id="say" class="sr" aria-live="polite"></div>
+<script>
+'use strict';
+/* ===== MUSIC (pure): turns a pattern such as "D major scale, both hands" into notes, fingers and spelling.
+   The keyboard diagram, staff, playback and MIDI checking all use the result of build(), so they always agree. ===== */
+const Music = (() => {
+  const LETTERS = ['C','D','E','F','G','A','B'], NAT = [0,2,4,5,7,9,11], ALL12 = [...Array(12).keys()];
+  const ROOTS = [['C'],['Db','C#'],['D'],['Eb','D#'],['E'],['F'],['F#','Gb'],['G'],['Ab','G#'],['A'],['Bb','A#'],['B']];
+  const ROOT_LABELS = ['C','C♯ / D♭','D','D♯ / E♭','E','F','F♯ / G♭','G','G♯ / A♭','A','A♯ / B♭','B'];
+  const black = m => [1,3,6,8,10].includes((m % 12 + 12) % 12);
+  const accOf = n => n.length < 2 ? 0 : n[1] === '#' ? n.length - 1 : 1 - n.length;
+  const pretty = s => s.replace(/##/g, '𝄪').replace(/#/g, '♯').replace(/b/g, '♭');
+  const degSemi = d => { const m = /^([b#]*)(\d+)$/.exec(d); let n = NAT[(m[2] - 1) % 7]; for (const c of m[1]) n += c === '#' ? 1 : -1; return (n + 12) % 12; };
+  function spellFrom(root, degs) {                                    // note names for degrees like 'b3' above a named root
+    const li = LETTERS.indexOf(root[0]), rp = NAT[li] + accOf(root);
+    let cost = 0;
+    const names = degs.map(d => {
+      const l = (li + (+/\d+/.exec(d)[0] - 1)) % 7, diff = ((rp + degSemi(d) - NAT[l]) % 12 + 18) % 12 - 6;
+      cost += Math.abs(diff) > 1 ? 10 : Math.abs(diff);
+      return LETTERS[l] + (diff > 0 ? '#' : 'b').repeat(Math.abs(diff));
+    });
+    return { names, cost };
+  }
+  const nameRoot = (root, degs) => ROOTS[root].map(r => [r, spellFrom(r, degs).cost]).reduce((a, b) => b[1] < a[1] ? b : a)[0];
+
+  const MAJ = ['1','2','3','4','5','6','7'], MIN = ['1','2','b3','4','5','b6','b7'];
+  /* [label, degrees, scale that gives the key signature] */
+  const SCALES = {
+    major:['Major',MAJ,MAJ], minor:['Natural minor',MIN,MIN],
+    harmMinor:['Harmonic minor',['1','2','b3','4','5','b6','7'],MIN], melMinor:['Melodic minor',['1','2','b3','4','5','6','7'],MIN],
+    majPent:['Major pentatonic',['1','2','3','5','6'],MAJ], minPent:['Minor pentatonic',['1','b3','4','5','b7'],MIN],
+    blues:['Blues',['1','b3','4','b5','5','b7'],MIN],
+    dorian:['Dorian',['1','2','b3','4','5','6','b7']], phrygian:['Phrygian',['1','b2','b3','4','5','b6','b7']],
+    lydian:['Lydian',['1','2','3','#4','5','6','7']], mixolydian:['Mixolydian',['1','2','3','4','5','6','b7']],
+    locrian:['Locrian',['1','b2','b3','4','b5','b6','b7']],
+  };
+  for (const k in SCALES) SCALES[k][2] = SCALES[k][2] || SCALES[k][1];
+  /* [label, symbol, degrees, right-hand fingers per inversion, left-hand fingers per inversion (both low note first)] */
+  const T = [['135','125','135'],['531','531','521']], SEV = [['1235','1245','1235','1235'],['5321','5321','5321','5421']];
+  const CHORDS = {
+    maj:['Major','',['1','3','5'],...T], min:['Minor','m',['1','b3','5'],...T], dim:['Diminished','dim',['1','b3','b5'],...T], aug:['Augmented','aug',['1','3','#5'],...T],
+    '7':['Dominant 7','7',['1','3','5','b7'],...SEV], m7:['Minor 7','m7',['1','b3','5','b7'],...SEV], maj7:['Major 7','maj7',['1','3','5','7'],...SEV],
+    sus2:['Sus 2','sus2',['1','2','5'],...T], sus4:['Sus 4','sus4',['1','4','5'],...T], add9:['Add 9','add9',['1','9','3','5'],['1235','1245','1235','1235'],['5431','5321','5321','5421']],
+  };
+  const ARPS = ['maj','min','7','m7','maj7'];
+  const PROGS = {                                                     // [label, [degree, quality, left-hand bass finger, bars]...]
+    pop:['I – V – vi – IV', [['1','maj',5,1],['5','maj',2,1],['6','min',1,1],['4','maj',3,1]]],
+    basic:['I – IV – V – I', [['1','maj',5,1],['4','maj',2,1],['5','maj',1,1],['1','maj',5,1]]],
+    jazz:['ii – V – I', [['2','m7',1,1],['5','7',5,1],['1','maj7',2,2]]],
+  };
+  const STYLES = { block:'Block chords', broken:'Broken chords', alberti:'Alberti bass', octave:'Octave and chord', walking:'Walking bass (1-3-5-6)' };
+  const TYPES = { five:'Five-finger pattern', scale:'Scale', chord:'Chord', arp:'Arpeggio', prog:'Chord progression', lh:'Left-hand pattern' };
+  const INV = ['Root position', 'First inversion', 'Second inversion', 'Third inversion'];
+
+  /* ---- Fingering ----
+     Scale strings list one octave from the root: each degree's finger when the scale continues, then [start finger, top finger] if different. */
+  const R_MAJ = ['1231234|15','2312341|22','1231234|15','3123412|33','1231234|15','1234123|14','2341231|22','1231234|15','3412312|33','1231234|15','4123123|44','1231234|15'];
+  const L_MAJ = ['1432132|51','3214321|33','1432132|51','3214321|33','1432132|51','1432132|51','4321321|44','1432132|51','3214321|33','1432132|51','3214321|33','1321432|41'];
+  const R_MIN = ['1231234|15','3412312|33','1231234|15','3123412|33','1231234|15','1234123|14','3412312|33','1231234|15','3412312|33','1231234|15','4123123|44','1231234|15'];
+  const L_MIN = ['1432132|51','3214321|33','1432132|51','2143213|22','1432132|51','1432132|51','4321321|44','1432132|51','3213214|33','1432132|51','2132143|22','1321432|41'];
+  const R_MEL = { 1:'2312341|23', 6:'2312341|23' }, L_RAISED = { 8:'3214321|33' };      // melodic minor going up; G# minor with a raised 7th
+  const R_ARP = { maj:'123|15,412|44,123|15,412|44,123|15,123|15,123|15,123|15,412|44,123|15,412|44,123|15', min:'123|15,412|44,123|15,123|15,123|15,123|15,412|44,123|15,412|44,123|15,231|22,123|15' };
+  const L_ARP = { maj:'142|51,214|22,132|51,214|22,132|51,142|51,132|51,142|51,214|22,132|51,321|33,132|51', min:'142|51,214|22,142|51,142|51,142|51,142|51,214|22,142|51,214|22,142|51,321|33,142|51' };
+  const unroll = (code, count) => { const [cyc, ends] = code.split('|'); return Array.from({ length:count }, (_, i) => +(i === 0 ? ends[0] : i === count - 1 ? ends[1] : cyc[i % cyc.length])); };
+
+  /* Where there is no standard fingering, find a comfortable one: smallest total strain over the whole run */
+  const REACH = { 12:[2,5], 13:[4,7], 14:[5,9], 15:[8,12], 23:[2,4], 24:[4,6], 25:[6,8], 34:[2,3], 35:[4,6], 45:[2,3] };   // [comfortable, most] semitones
+  function solve(up) {                                                // right hand, rising notes
+    const cost = [], from = [];
+    up.forEach((p, i) => {
+      cost.push([]); from.push([]);
+      for (let f = 1; f <= 5; f++) {
+        const own = (f === 1 && black(p) ? 7 : 0) + (f === 5 && i < up.length - 1 ? 4 : 0) + (f === 4 ? .6 : 0);
+        let best = i ? Infinity : f === 1 ? 0 : f * .3, arg = 0;
+        if (i) for (let g = 1; g <= 5; g++) {
+          const d = p - up[i - 1];
+          let c = Infinity;
+          if (f > g) { const [ok, most] = REACH[g * 10 + f]; if (d <= most) c = Math.abs(d - ok) * (d > ok ? 1.2 : .7); }
+          else if (f === 1 && g > 1 && g < 5 && d <= 5) c = 3 + (g === 4 ? .3 : 0) + (g === 2 ? .8 : 0) + Math.max(0, d - 2) * .5;   // thumb passes under
+          if (cost[i - 1][g - 1] + c < best) { best = cost[i - 1][g - 1] + c; arg = g; }
+        }
+        cost[i].push(best + own); from[i].push(arg);
+      }
+    });
+    let f = cost.at(-1).indexOf(Math.min(...cost.at(-1))) + 1;
+    const out = [];
+    for (let i = up.length - 1; i >= 0; i--) { out.unshift(f); f = from[i][f - 1]; }
+    return out;
+  }
+  const solveHand = (hand, up) => hand === 'R' ? solve(up) : solve(up.map(p => 124 - p).reverse()).reverse();   // the left hand is a mirror image (124 - p keeps black keys black)
+
+  function scaleFingers(hand, p, count, up, down) {                   // returns [rising, falling (listed low to high), standard?]
+    const R = hand === 'R', minor = ['minor', 'harmMinor', 'melMinor'].includes(p.scale);
+    if (p.scale === 'major') { const f = unroll((R ? R_MAJ : L_MAJ)[p.root], count); return [f, f, true]; }
+    if (minor) {
+      const base = (R ? R_MIN : L_MIN)[p.root], raised = (R ? p.scale === 'melMinor' && R_MEL[p.root] : p.scale !== 'minor' && L_RAISED[p.root]) || base;
+      return [unroll(raised, count), unroll(p.scale === 'melMinor' ? base : raised, count), true];
+    }
+    const f = solveHand(hand, up);
+    return [f, f, false];
+  }
+
+  /* ---- Settings of a pattern, cleaned up ---- */
+  const oneOf = (v, list, d) => list.includes(v) ? v : d;
+  function norm(p) {
+    if (!p || typeof p !== 'object' || !TYPES[p.type]) return null;
+    const o = { type:p.type, root:oneOf(p.root, ALL12, 0), hands:oneOf(p.hands, ['R','L','B'], p.type === 'lh' ? 'L' : 'R') };
+    if (p.type === 'five') o.mode = oneOf(p.mode, ['major','minor'], 'major');
+    if (p.type === 'scale') o.scale = oneOf(p.scale, Object.keys(SCALES), 'major');
+    if (p.type === 'chord') { o.quality = oneOf(p.quality, Object.keys(CHORDS), 'maj'); o.inv = oneOf(p.inv, ['all', ...CHORDS[o.quality][2].keys()], 0); }
+    if (p.type === 'arp') o.quality = oneOf(p.quality, ARPS, 'maj');
+    if (p.type === 'prog') o.prog = oneOf(p.prog, Object.keys(PROGS), 'pop');
+    if (p.type === 'lh') { o.style = oneOf(p.style, Object.keys(STYLES), 'broken'); if (o.hands === 'R') o.hands = 'L'; }
+    if (p.type === 'scale' || p.type === 'arp') o.octaves = oneOf(p.octaves, [1, 2], 1);
+    if (['five','scale','arp'].includes(p.type)) o.per = oneOf(p.per, [1, 2, 3, 4], 1);
+    if (p.type === 'chord' || p.type === 'prog') o.hold = oneOf(p.hold, [1, 2, 4], p.type === 'prog' ? 4 : 2);
+    return o;
+  }
+
+  /* ---- Build ---- */
+  function build(p) {
+    p = norm(p);
+    const hands = p.hands === 'B' ? ['R', 'L'] : [p.hands], events = [], frames = [], r = p.root;
+    let std = true, sig = null, title = '', chordal = false;
+    const sigOf = (name, degs) => { const s = spellFrom(name, degs); return s.cost >= 10 ? null : Object.fromEntries(s.names.map(n => [n[0], accOf(n)])); };
+    const add = (t, d, h, notes) => events.push({ t, d, h, notes, fr:Math.max(0, frames.length - 1) });
+
+    if (['five', 'scale', 'arp'].includes(p.type)) {
+      let degs, sigDegs, name;
+      if (p.type === 'scale') { degs = SCALES[p.scale][1]; sigDegs = SCALES[p.scale][2]; }
+      else if (p.type === 'five') { sigDegs = p.mode === 'major' ? MAJ : MIN; degs = sigDegs.slice(0, 5); }
+      else { degs = CHORDS[p.quality][2]; sigDegs = ['min', 'm7'].includes(p.quality) ? MIN : MAJ; }
+      name = nameRoot(r, sigDegs);
+      if (p.type !== 'arp' || p.quality.length === 3) sig = sigOf(name, sigDegs);
+      const n = degs.length, count = p.type === 'five' ? 5 : n * p.octaves + 1, two = p.octaves === 2;
+      const line = ds => { const nm = spellFrom(name, ds).names; return Array.from({ length:count }, (_, i) => ({ s:degSemi(ds[i % n]) + 12 * Math.floor(i / n), n:nm[i % n], g:ds[i % n] })); };
+      const up = line(degs), mel = p.scale === 'melMinor', down = mel ? line(MIN) : up;
+      frames.push({ label:mel ? 'Going up' : '', t:0, notes:[] });
+      if (mel) frames.push({ label:'Going down', t:(count - 1) / p.per, notes:[] });
+      for (const h of hands) {
+        const base = h === 'R' ? 60 + r : two || r >= 7 ? 36 + r : 48 + r, ms = up.map(x => base + x.s);
+        let fu, fd, ok = true;
+        if (p.type === 'five') fu = fd = h === 'R' ? [1,2,3,4,5] : [5,4,3,2,1];
+        else if (p.type === 'scale') [fu, fd, ok] = scaleFingers(h, p, count, ms);
+        else { const tab = (h === 'R' ? R_ARP : L_ARP)[p.quality]; fu = fd = tab ? unroll(tab.split(',')[r], count) : solveHand(h, ms); ok = !!tab; }
+        std = std && ok;
+        const mk = (x, f, i) => ({ m:base + x.s, f, n:x.n, g:x.g, i }), seq = [...up.map((x, i) => mk(x, fu[i], i)), ...down.slice(0, -1).map((x, i) => mk(x, fd[i], i)).reverse()];
+        if (mel) seq[count - 1].f = fd[count - 1];                    // the top note starts the way down
+        seq.forEach((x, i) => {
+          const q = seq[i - 1], rising = i < count;
+          if (q) x.x = (h === 'R') === rising ? x.f === 1 && q.f > 1 : q.f === 1 && x.f > 1;   // the thumb passes under, or a finger passes over it
+          events.push({ t:i / p.per, d:i === seq.length - 1 ? 1 : 1 / p.per, h, notes:[x], fr:mel && i >= count ? 1 : 0 });
+          if (i < count) frames[0].notes.push({ ...x, h });
+          if (mel && i >= count - 1) frames[1].notes.push({ ...x, h });
+        });
+      }
+      const what = p.type === 'five' ? `${p.mode} five-finger pattern` : p.type === 'scale' ? `${SCALES[p.scale][0].toLowerCase()} scale` : `${CHORDS[p.quality][0].toLowerCase()} arpeggio`;
+      title = `${pretty(name)} ${what}${two ? ', 2 octaves' : ''}`;
+    } else {
+      chordal = true;
+      const key = nameRoot(r, MAJ), keyNames = spellFrom(key, MAJ).names;
+      const chordAt = (rootName, rootPc, quality, inv, low) => {      // notes of a chord in close position, with its lowest root at or above `low`
+        const degs = CHORDS[quality][2], nm = spellFrom(rootName, degs).names, base = low + ((rootPc - low) % 12 + 12) % 12;
+        const list = degs.map((g, i) => ({ m:base + degSemi(g), n:nm[i], g }));
+        for (let k = 0; k < inv; k++) { const x = list.shift(); list.push({ ...x, m:x.m + 12 }); }
+        return list;
+      };
+      const finger = (list, quality, inv, h) => list.map((x, i) => ({ ...x, f:+CHORDS[quality][h === 'R' ? 3 : 4][inv % CHORDS[quality][2].length][i] }));
+      const frame = (label, t) => frames.push({ label, t, notes:[] });
+      const put = (t, d, h, notes) => { add(t, d, h, notes); for (const x of notes) if (!frames.at(-1).notes.some(y => y.m === x.m && y.h === h)) frames.at(-1).notes.push({ ...x, h }); };
+      /* Nearest inversion to the chord before, so the hand moves as little as possible */
+      const lead = (rootName, rootPc, quality, prev, low) => {
+        if (!prev) return [chordAt(rootName, rootPc, quality, 0, low), 0];
+        let best = null;
+        for (const o of [-12, 0]) for (let inv = 0; inv < prev.length; inv++) {
+          const c = chordAt(rootName, rootPc, quality, inv, low).map(x => ({ ...x, m:x.m + o }));
+          const move = c.reduce((a, x, i) => a + Math.abs(x.m - prev[i].m), 0) + (c[0].m < low - 5 ? 50 : 0);
+          if (!best || move < best[2]) best = [c, inv, move];
+        }
+        return best;
+      };
+      if (p.type === 'chord') {
+        const C = CHORDS[p.quality], name = nameRoot(r, ['min','m7','dim'].includes(p.quality) ? MIN : MAJ), n = C[2].length;
+        std = ['maj','min','dim','aug'].includes(p.quality);
+        const order = p.inv === 'all' ? [...Array(n + 1).keys(), ...[...Array(n - 1).keys()].map(i => n - 1 - i), 0] : [p.inv], d = p.hold;
+        const low = { R:(r < 7 ? 60 : 48) + r, L:(r < 7 ? 48 : 36) + r };
+        order.forEach((inv, i) => {
+          const bass = spellFrom(name, C[2]).names[inv % n], sym = pretty(name) + C[1] + (inv % n ? '/' + pretty(bass) : '');
+          frame(sym, i * d);
+          for (const h of hands) put(i * d, d, h, finger(chordAt(name, r, p.quality, inv, low[h]), p.quality, inv, h));
+        });
+        title = `${pretty(name)} ${C[0].toLowerCase()} chord, ${p.inv === 'all' ? 'all inversions' : INV[p.inv].toLowerCase()}`;
+      } else {
+        sig = sigOf(key, MAJ);
+        const list = p.type === 'prog' ? PROGS[p.prog][1] : PROGS.pop[1], bar = p.type === 'prog' ? p.hold : 4;
+        const low = { R:(r < 7 || p.type === 'lh' ? 60 : 48) + r, L:(r < 7 ? 48 : 36) + r }, prev = {};
+        let t = 0;
+        for (const [deg, quality, bassF, bars] of list) {
+          const di = deg - 1, rn = keyNames[di], pc = (r + NAT[di]) % 12, d = bar * bars;
+          frame(pretty(rn) + CHORDS[quality][1], t);
+          const led = h => { const [c, inv] = lead(rn, pc, quality, prev[h], low[h]); prev[h] = c; return finger(c, quality, inv, h); };
+          if (p.type === 'prog') {
+            if (hands.includes('R')) put(t, d, 'R', led('R'));
+            if (p.hands === 'L') put(t, d, 'L', led('L'));
+            if (p.hands === 'B') put(t, d, 'L', [{ m:40 + ((pc - 4) % 12 + 12) % 12, n:rn, g:'1', f:bassF }]);
+          } else {
+            if (p.hands === 'B') put(t, 4, 'R', led('R'));
+            const root = p.style === 'octave' ? 36 + pc : 40 + ((pc - 4) % 12 + 12) % 12, c = finger(chordAt(rn, pc, quality, 0, root), quality, 0, 'L');
+            if (p.style === 'block') for (let b = 0; b < 4; b++) put(t + b, 1, 'L', c);
+            if (p.style === 'broken') for (let b = 0; b < 8; b++) put(t + b / 2, .5, 'L', [c[[0, 1, 2, 1][b % 4]]]);
+            if (p.style === 'alberti') for (let b = 0; b < 8; b++) put(t + b / 2, .5, 'L', [c[[0, 2, 1, 2][b % 4]]]);
+            if (p.style === 'octave') for (let b = 0; b < 4; b++) put(t + b, 1, 'L', b % 2 ? c.map(x => ({ ...x, m:x.m + 12 })) : [{ ...c[0], f:5 }, { ...c[0], m:c[0].m + 12, f:1 }]);
+            if (p.style === 'walking') {                              // the 6th step above the root, taken from the key
+              const si = (di + 5) % 7, six = { m:root + ((r + NAT[si] - pc) % 12 + 12) % 12, n:keyNames[si], g:'6', f:1 };
+              [{ ...c[0], f:5 }, { ...c[1], f:3 }, { ...c[2], f:2 }, six].forEach((x, b) => put(t + b, 1, 'L', [x]));
+            }
+          }
+          t += d;
+        }
+        title = p.type === 'prog' ? `${PROGS[p.prog][0]} in ${pretty(key)}` : `${STYLES[p.style]} in ${pretty(key)}`;
+      }
+    }
+    title += { R:', right hand', L:', left hand', B:', both hands' }[p.hands];
+    events.sort((a, b) => a.t - b.t || (a.h < b.h ? 1 : -1));
+    const len = Math.max(...events.map(e => e.t + e.d)), steps = [];
+    events.forEach((e, i) => { e.id = i; const q = steps.at(-1); if (q && Math.abs(q.t - e.t) < 1e-6) q.ev.push(e); else steps.push({ t:e.t, ev:[e] }); });
+    return { p, events, steps, frames, len, title, std, sig, chordal, barred:p.type === 'lh' || (p.type === 'prog' && p.hold === 4) };
+  }
+  const chordName = (root, q) => pretty(nameRoot(root, ['min','m7','dim'].includes(q) ? MIN : MAJ)) + CHORDS[q][1];
+  const keyName = root => pretty(nameRoot(root, MAJ));
+
+  /* ---- Random prompts. Each label can also be shown as an answer on the keyboard ---- */
+  const answers = new Map(), reg = (label, pat) => { if (!answers.has(label)) answers.set(label, pat); return label; };
+  const chordsOf = (qs, invs) => ALL12.flatMap(root => qs.flatMap(quality => invs.map(inv => { const pat = norm({ type:'chord', root, quality, inv }); return reg(build(pat).frames[0].label, pat); })));
+  const TRIADS = chordsOf(['maj','min'], [0]), SEVENTHS = chordsOf(['7','m7','maj7'], [0]), INVS = chordsOf(['maj','min'], [1, 2]);
+  const POOLS = {
+    natKeys:['Natural keys', () => ['A','B','C','D','E','F','G']], allKeys:['All 12 keys', () => ALL12.map(keyName)],
+    easy:['Easy chords', () => ['C','F','G','Am','Dm','Em']], triads:['Major and minor chords', () => TRIADS],
+    sevenths:['Seventh chords', () => SEVENTHS], inversions:['Inversions (C/E means C with E at the bottom)', () => INVS],
+    custom:['My own list', c => [...new Set(c.split(/[,\n]/).map(s => s.trim()).filter(Boolean))]],
+  };
+  function answer(label, pool) {                                      // pattern to show for a prompt, or null if it is not a chord or key we know
+    if (pool === 'natKeys' || pool === 'allKeys') { const root = ALL12.find(r => keyName(r) === label); return root == null ? null : norm({ type:'five', root, hands:'B' }); }
+    return answers.get(label.replace(/#/g, '♯').replace(/^([A-G])b/, '$1♭').replace(/\/([A-G])b/, '/$1♭')) || null;
+  }
+  return { ROOT_LABELS, SCALES, CHORDS, ARPS, PROGS, STYLES, TYPES, INV, POOLS, answer, black, accOf, pretty, degSemi, norm, build, chordName, keyName, LETTERS, NAT };
+})();
+/* ===== END MUSIC ===== */
+
+/* ===== LOGIC (pure: no DOM, audio or storage) ===== */
+const Logic = (() => {
+  const SIGS = {
+    '2/4':[2,1], '3/4':[2,1,1], '4/4':[2,1,1,1], '5/4':[2,1,1,1,1],
+    '6/8':[2,1,1,2,1,1], '7/8':[2,1,2,1,2,1,1],
+  };
+  const BPM_MIN = 30, BPM_MAX = 300;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const num = (v, a, b, d) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? d : clamp(n, a, b); };
+  const int = (v, a, b, d) => Math.round(num(v, a, b, d));
+  const str = (v, max, d = '') => typeof v === 'string' ? v.slice(0, max) : d;
+  const oneOf = (v, list, d) => list.includes(v) ? v : d;
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  /* Tempo ramp. Automatic changes only happen in onBar(), i.e. on beat 1. */
+  class Ramper {
+    constructor(ramp, startBpm) { this.r = ramp; this.held = false; this.anchorBpm = startBpm; this.anchorT = 0; this.bars = 0; this.fresh = true; }
+    restart() { this.fresh = true; this.bars = 0; }                 // metronome restarted from bar 1
+    manual(bpm, t) { this.anchorBpm = bpm; this.anchorT = t; this.bars = this.fresh ? 0 : -1; }  // -1: do not count the partial bar
+    hold() { this.held = true; }
+    release(bpm, t) { this.held = false; this.manual(bpm, t); }
+    onBar(bpm, t, duration, barLen) {
+      if (this.fresh) { this.fresh = false; return bpm; }
+      this.bars++;
+      const r = this.r;
+      if (this.held || r.mode === 'manual' || bpm >= r.target) return bpm;
+      if (r.mode === 'bars') {
+        if (this.bars < r.every) return bpm;
+        this.bars = 0;
+        return Math.min(r.target, bpm + r.step);
+      }
+      if (r.mode === 'secs') {
+        const steps = Math.floor((t - this.anchorT + 0.02) / r.secs);
+        if (steps < 1) return bpm;
+        this.anchorT += steps * r.secs;
+        return Math.min(r.target, bpm + steps * r.step);
+      }
+      const span = duration - this.anchorT - barLen;                 // so the last bar is at the target
+      const f = span > 0 ? clamp((t - this.anchorT) / span, 0, 1) : 1;
+      return Math.max(bpm, Math.round(this.anchorBpm + (r.target - this.anchorBpm) * f));
+    }
+  }
+
+  const planned = (items, rest) => items.reduce((a, x) => a + x.secs, 0) + Math.max(0, items.length - 1) * rest;
+
+  /* Scale durations to fill the session, in 5 s units, at least 15 s each. Null if impossible. */
+  function fit(durs, session, rest) {
+    const n = durs.length, U = 5, MIN = 3;
+    const units = Math.floor((session - rest * (n - 1)) / U);
+    if (!n || units < n * MIN) return null;
+    const sum = durs.reduce((a, b) => a + b, 0);
+    const raw = durs.map(d => d / sum * units);
+    const out = raw.map(x => Math.max(MIN, Math.floor(x)));
+    let left = units - out.reduce((a, b) => a + b, 0);
+    while (left !== 0) {
+      let best = -1, score = -Infinity;
+      for (let i = 0; i < n; i++) {
+        if (left < 0 && out[i] <= MIN) continue;
+        const s = left > 0 ? raw[i] - out[i] : out[i] - raw[i];
+        if (s > score) { score = s; best = i; }
+      }
+      out[best] += Math.sign(left); left -= Math.sign(left);
+    }
+    return out.map(x => x * U);
+  }
+
+  const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const shiftDay = (ts, n) => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12).getTime(); };
+  function streak(stamps, now) {
+    const days = new Set(stamps.map(dayKey));
+    let t = shiftDay(now, 0), n = 0;
+    if (!days.has(dayKey(t))) t = shiftDay(t, -1);                   // today not practised yet: streak still alive
+    while (days.has(dayKey(t))) { n++; t = shiftDay(t, -1); }
+    return n;
+  }
+  function weekStart(now) { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7).getTime(); }
+
+  const POOLS = Music.POOLS;
+  const poolOf = p => POOLS[p.pool][1](p.custom || '');
+  function pick(pool, prev, rnd = Math.random) {
+    const c = pool.filter(x => x !== prev);
+    return c.length ? c[Math.floor(rnd() * c.length)] : pool[0];
+  }
+
+  /* Sanitisers: everything loaded or imported goes through these */
+  function normMetro(m, solo) {
+    m = m && typeof m === 'object' ? m : {};
+    const r = m.ramp && typeof m.ramp === 'object' ? m.ramp : {};
+    const sig = oneOf(m.sig, Object.keys(SIGS), '4/4');
+    const bpm = int(m.bpm, BPM_MIN, BPM_MAX, 80);
+    return { on: m.on !== false, bpm, sig, sub: oneOf(m.sub, [1,2,3,4], 1),
+      accents: Array.isArray(m.accents) && m.accents.length === SIGS[sig].length ? m.accents.map(a => oneOf(a, [0,1,2], 1)) : [...SIGS[sig]],
+      ramp: { mode: oneOf(r.mode, solo ? ['manual','bars','secs'] : ['manual','bars','secs','spread'], solo ? 'manual' : 'bars'),
+        step: int(r.step, 1, 50, 5), every: int(r.every, 1, 200, 8), secs: int(r.secs, 5, 3600, 30),
+        target: int(r.target, BPM_MIN, BPM_MAX, Math.min(BPM_MAX, bpm + 20)) } };
+  }
+  function normEx(x) {
+    x = x && typeof x === 'object' ? x : {};
+    const p = x.prompt && typeof x.prompt === 'object' ? x.prompt : {};
+    return { id: str(x.id, 40) || uid(), name: str(x.name, 120).trim() || 'Untitled exercise', secs: int(x.secs, 10, 10800, 300),
+      notes: str(x.notes, 2000), guide: typeof x.guide === 'string' ? x.guide.slice(0, 6000) : null, metro: normMetro(x.metro), pattern: Music.norm(x.pattern),
+      prompt: { on: p.on === true, pool: oneOf(p.pool, Object.keys(POOLS), 'allKeys'), custom: str(p.custom, 1000), every: int(p.every, 1, 64, 4), answer: p.answer === true } };
+  }
+  const normRoutine = r => ({ id: str(r && r.id, 40) || uid(), name: str(r && r.name, 80).trim() || 'Untitled routine',
+    mins: int(r && r.mins, 1, 480, 30), items: (Array.isArray(r && r.items) ? r.items : []).slice(0, 200).map(normEx) });
+  const bpmOrNull = v => int(v, BPM_MIN, BPM_MAX, NaN) || null;
+  function normSession(s) {
+    if (!s || typeof s !== 'object' || !Number.isFinite(s.ts)) return null;
+    const entries = (Array.isArray(s.entries) ? s.entries : []).filter(e => e && Number.isFinite(e.ts)).map(e => ({
+      id: str(e.id, 40) || uid(), ts: e.ts, name: str(e.name, 120) || 'Untitled exercise', secs: int(e.secs, 0, 86400, 0),
+      startBpm: bpmOrNull(e.startBpm), endBpm: bpmOrNull(e.endBpm), clean: bpmOrNull(e.clean), note: str(e.note, 500), completed: e.completed === true,
+      acc: e.acc == null ? null : int(e.acc, 0, 100, null), late: int(e.late, -500, 500, 0) }));
+    return { id: str(s.id, 40) || uid(), ts: s.ts, routine: str(s.routine, 80), entries };
+  }
+  function normData(d) {
+    d = d && typeof d === 'object' ? d : {};
+    const st = d.settings && typeof d.settings === 'object' ? d.settings : {};
+    const md = st.midi && typeof st.midi === 'object' ? st.midi : {};
+    let routines = (Array.isArray(d.routines) ? d.routines : []).map(normRoutine);
+    if (!routines.length) routines = starters();
+    return { app:'piano-practice', v:1, routines,
+      currentId: routines.some(r => r.id === d.currentId) ? d.currentId : routines[0].id,
+      settings: { rest: int(st.rest, 0, 300, 10), auto: st.auto !== false, guide: st.guide !== false, countIn: int(st.countIn, 0, 2, 1), volume: num(st.volume, 0, 1, .7), pianoVolume: num(st.pianoVolume, 0, 1, .8),
+        listen: st.listen === true, play: oneOf(st.play, ['B','R','L','0'], 'B'), labels: oneOf(st.labels, ['fingers','notes','degrees'], 'fingers'), staff: st.staff !== false,
+        midi: { mode: oneOf(md.mode, ['time','wait','off'], 'time'), tol: md.tol === true, sound: md.sound === true, offset: int(md.offset, -200, 300, 0) } },
+      metro: normMetro(d.metro, true),
+      sessions: (Array.isArray(d.sessions) ? d.sessions : []).map(normSession).filter(Boolean).sort((a, b) => a.ts - b.ts) };
+  }
+  function merge(a, b) {
+    const add = (x, y) => { const ids = new Set(x.map(i => i.id)); return [...x, ...y.filter(i => !ids.has(i.id))]; };
+    return normData({ ...a, routines: add(a.routines, b.routines), sessions: add(a.sessions, b.sessions) });
+  }
+
+  function starters() {
+    const off = { on:false };
+    const m = (bpm, target, o = {}) => ({ bpm, sig:o.sig, sub:o.sub || 1, ramp:{ mode:o.mode || 'bars', step:o.step || 5, every:o.every || 8, target } });
+    const e = (name, min, metro, notes, o = {}) => ({ name, secs:min * 60, metro, notes, ...o });
+    const R = (id, name, mins, items) => normRoutine({ id, name, mins, items });
+    const P = (type, root, o) => ({ pattern:{ type, root, ...o } });
+    return [
+      R('starter-first', 'First steps', 15, [
+        e('Posture and loose hands', 2, off, 'Level wrists, loose shoulders. Stop if anything hurts.'),
+        e('Five-finger pattern', 3, m(60, 90), 'Right hand, then left.', P('five', 0, { hands:'R' })),
+        e('C major scale, one hand', 3, m(60, 90), 'Right hand first. Move the thumb early.', P('scale', 0, { scale:'major', hands:'R' })),
+        e('C, F and G chords', 4, m(60, 80), 'All notes of the chord together.', P('prog', 0, { prog:'basic', hands:'R' })),
+        e('Play something you enjoy', 2, off, '')]),
+      R('starter-technique', 'Technique', 30, [
+        e('Five-finger patterns in new keys', 5, m(60, 90), 'Find the next key with your eyes first.', { prompt:{ on:true, pool:'allKeys', every:4 } }),
+        e('Scales, hands together', 6, m(60, 100), 'Slow enough that you never stop.', P('scale', 0, { scale:'major', octaves:2, hands:'B', per:2 })),
+        e('Triad inversions', 5, m(60, 90), '', P('chord', 0, { quality:'maj', inv:'all', hands:'R' })),
+        e('Arpeggios', 5, m(60, 90), 'Let the arm carry the hand sideways.', P('arp', 0, { quality:'maj', octaves:2, hands:'R', per:2 })),
+        e('Finger independence', 4, m(60, 80), 'Light fingers, no strain.', P('five', 0, { hands:'R', per:2 })),
+        e('Dynamics and touch', 4, m(70, 70, { mode:'manual' }), 'Soft, loud, then growing and fading.', P('scale', 7, { scale:'major', hands:'R', per:2 }))]),
+      R('starter-chords', 'Chords and creating', 45, [
+        e('Warm-up', 3, m(60, 60, { mode:'manual' }), '', P('five', 0, { hands:'B' })),
+        e('Chord changes to prompts', 6, m(60, 90), 'Play the chord on beat 1.', { prompt:{ on:true, pool:'easy', every:2 } }),
+        e('Four-chord progression', 6, m(60, 100), '', P('prog', 0, { prog:'pop', hands:'B' })),
+        e('Left-hand patterns', 6, m(60, 90), 'Keep the hand over the whole chord.', P('lh', 0, { style:'broken', hands:'L' })),
+        e('ii–V–I in C', 5, m(60, 90), '', P('prog', 0, { prog:'jazz', hands:'B' })),
+        e('Pentatonic improvising', 5, m(80, 80, { mode:'manual' }), 'Leave space. Hum a phrase, then play it.', P('scale', 9, { scale:'minPent', hands:'R' })),
+        e('Pedal changes', 4, m(60, 60, { mode:'manual' }), 'Foot up as the hands go down.', P('prog', 0, { prog:'basic', hands:'B' })),
+        e('Song section at slow tempo', 5, m(60, 100, { mode:'spread' }), 'Pick the hardest four bars.'),
+        e('Sight-reading', 3, m(60, 60, { mode:'manual' }), 'Keep going, whatever happens.')]),
+    ];
+  }
+  return { SIGS, BPM_MIN, BPM_MAX, clamp, int, uid, fmt, Ramper, planned, fit, dayKey, shiftDay, streak, weekStart, POOLS, poolOf, pick, normMetro, normEx, normRoutine, normData, merge, starters, bpmOrNull };
+})();
+/* ===== END LOGIC ===== */
+
+/* ===== GUIDES: how to play each built-in exercise, matched by name. One step per line; see guideView for the format ===== */
+const GUIDES = {
+'Posture and loose hands': `Sit on the front half of the bench, feet flat on the floor. Your forearms should be about level with the keys.
+Let your arms hang by your sides and shake out your hands for 10 seconds.
+Lift your hands onto the keys as if each one were resting over a ball. Fingers are gently curved, wrists level.
+Roll your shoulders, then drop one hand at a time onto any keys and let the weight of your arm play them.
+Finish by playing single notes slowly with each finger. Fingers are numbered 1 to 5, and the thumb is 1 on both hands.
+Watch for: raised shoulders or a wrist that sinks below the keys.`,
+
+'Five-finger pattern': `Put your right thumb on middle C, the C nearest the middle of the keyboard. Let one finger rest on each white key up to G.
+Play up and back down, one note per click: 1 2 3 4 5 4 3 2 1.
+Hold each note until the next one starts, so there is no gap and no overlap.
+Halfway through, select Left. Your little finger starts on C and the numbers run 5 4 3 2 1 going up.
+Watch for: fingers 4 and 5 playing more softly. Give them a little more arm weight instead of pressing harder.
+Easier: set the exercise to a slower start BPM, or use "Wait for me".
+Harder: select Both and play the two hands together.`,
+
+'C major scale, one hand': `Right hand: start with your thumb on C and play 1 2 3 on C, D and E.
+As finger 3 holds E, slide your thumb underneath it so it is ready over F. Then play 1 2 3 4 5 up to the next C.
+Coming down, play 5 4 3 2 1, then pass finger 3 over your thumb onto E and finish 3 2 1.
+Left hand: going up is 5 4 3 2 1, then finger 3 crosses over to A and you finish 3 2 1.
+The square markers on the keyboard show where each crossing happens.
+Watch for: your elbow or wrist jerking at the crossing. Move the thumb early and keep the arm gliding sideways.
+Easier: practise only E to F and back until it is smooth.
+Harder: edit the exercise and set it to two octaves.`,
+
+'C, F and G chords': `The right hand plays all three notes of each chord together. Use the finger numbers on the keyboard.
+Only move the fingers that need to move. From C to F your thumb stays on C.
+Play each chord on the first click and hold it for four clicks. Use the last click to look at the next shape.
+When the right hand is steady, select Both. The left hand plays one low note under each chord.
+Watch for: notes in a chord landing one after another. Shape your hand just above the keys, then drop it in one movement.
+Easier: select Right, or use "Wait for me".
+Harder: play each chord on every click.`,
+
+'Play something you enjoy': `Choose a piece, a riff or anything that made you want to play.
+Play it from start to finish. If you make a mistake, carry on.
+Try to use one thing from today's practice.
+Stop while you are still enjoying it, and add a note about what to work on next time.`,
+
+'Five-finger patterns in new keys': `The big letter is the key. Put your right thumb on that note and your left little finger on the same note lower down.
+The major pattern uses these steps: whole, whole, half, whole. A whole step skips one key, and a half step goes to the very next key.
+Play up and down with one finger per note: right hand 1 to 5, left hand 5 to 1.
+Keep going until the next letter. It appears a bar early, so find it with your eyes before you move.
+Select Show answer, or press A, to check the notes.
+Watch for: playing on the edge of the keys in patterns with black notes. Move your hand further in, towards the fallboard.
+Easier: edit the exercise and choose "Natural keys".
+Harder: lower the middle finger's note by one key to make it minor.`,
+
+'Scales, hands together': `Play each hand alone once or twice until the fingering is automatic.
+Put both hands together, starting an octave or more apart. Go slowly enough that you never have to stop.
+Look for where the hands match. In C major, both third fingers play together on every E and A.
+The thumbs cross at different times, so learn one crossing at a time: play up to it, pause, then go through it.
+When it feels easy, edit the exercise and choose another root, such as G, D or F.
+Watch for: one hand hiding behind the other. Listen to the left hand on its own every few times.
+Easier: edit the exercise to one octave.
+Harder: play one hand loud and the other soft.`,
+
+'Triad inversions': `An inversion is the same three notes with a different one at the bottom. C/E means a C chord with E at the bottom.
+Play the chord in root position, then move to the first inversion, the second, and the root position an octave higher. Then come back down.
+Right hand fingers are 1 3 5 in root position, 1 2 5 in first inversion and 1 3 5 in second.
+Left hand, from low to high, is 5 3 1, then 5 3 1, then 5 2 1.
+Let your hand travel sideways in one movement and land with the whole shape ready.
+Watch for: using the same middle finger every time. The change of finger is what makes the move comfortable.
+Easier: play the notes one at a time before you play them together.
+Harder: edit the exercise and choose another chord.`,
+
+'Arpeggios': `An arpeggio is a chord played one note at a time. In C major the notes are C, E and G.
+Right hand: play 1 2 3, then swing your thumb under to the next C and carry on 1 2 3 5.
+Left hand: start 5 4 2 1, then finger 4 crosses over to the next E and you finish 2 1.
+Move your whole arm sideways so your thumb does not have to stretch.
+Aim for a smooth line first and speed later.
+Watch for: an accent on every thumb note. Play the thumb lightly.
+Easier: edit the exercise to one octave.
+Harder: select Both.`,
+
+'Finger independence': `Put all five fingers of your right hand down on C, D, E, F and G, and keep them there without pressing hard.
+Lift and play finger 1 four times while the others stay down. Then do the same with 2, 3, 4 and 5.
+Let go, shake out your hand, and do the same with your left hand.
+Next, play the pattern on the screen, but make one finger louder than the rest. Change the loud finger each time round.
+Watch for: strain when you lift finger 4. It naturally lifts less than the others, so never force it.
+Easier: rest the other fingers on the tops of the keys without holding them down.
+Harder: play pairs, such as 1 and 3, then 2 and 4.`,
+
+'Dynamics and touch': `Dynamics means how loud or soft you play. The speed at which the key goes down sets the volume.
+First time round, play the scale as softly as you can while every note still sounds.
+Second time, play it loud, using arm weight rather than force.
+Third time, start soft, grow to the top note and fade on the way down.
+Then change touch: once round smoothly joined (legato), and once round short and detached (staccato).
+Watch for: speeding up as you get louder. Keep to the click.
+Harder: play one hand legato and the other staccato.`,
+
+'Warm-up': `Shake out your hands and roll your shoulders a few times.
+Play the five-finger pattern slowly with each hand, listening for even notes.
+Move to another starting note you like and do it again.
+Finish with a few slow chords, letting your arms feel heavy and relaxed.
+Watch for: rushing. This is about feeling loose, not about tempo.`,
+
+'Chord changes to prompts': `The big letter is the chord to play. A plain letter means major, and a small m means minor.
+Play the chord with your right hand on beat 1. Add the bottom note in your left hand if you can.
+The next chord appears a bar before you need it. Picture its shape while the current one is still ringing.
+Press A, or select Show answer, if you get stuck.
+Watch for: jumping back to root position every time. Look for the nearest way to play the next chord.
+Easier: edit the exercise and list two chords of your own, such as C, G.
+Harder: edit the exercise and choose "Major and minor chords" or "Inversions".`,
+
+'Four-chord progression': `These four chords, I, V, vi and IV, are behind a huge number of songs. In C they are C, G, Am and F.
+Learn the right hand first. The shapes are chosen so your hand hardly moves.
+Add the left hand, which plays one low note per chord.
+When you can go round without stopping, change the rhythm. Try playing the right hand on every click, or on beats 1 and 3.
+Hum or sing any tune over the top.
+Watch for: late changes. Start moving on beat 4.
+Easier: use "Wait for me" to learn the shapes with no tempo.
+Harder: edit the exercise and choose another key, such as G or F.`,
+
+'Left-hand patterns': `Play only the left hand until it runs by itself.
+The broken chord goes bottom, middle, top, middle. Use fingers 5 3 1 3.
+Keep your hand over the whole chord shape instead of reaching for each note.
+When it is steady, select Both. The right hand holds one chord per bar.
+Edit the exercise to try the other styles: block chords, Alberti bass (bottom, top, middle, top), octave and chord, or walking bass.
+Watch for: a left hand louder than the right. It should support, not lead.
+Easier: choose the block chord style.
+Harder: make up a right-hand tune while the pattern keeps going.`,
+
+'ii–V–I in C': `This is the most common chord movement in jazz. In C the chords are Dm7, G7 and Cmaj7, each with four notes.
+Learn the right-hand shapes one at a time with "Wait for me".
+Move from chord to chord and notice which notes stay the same and which ones move by one step.
+Add the left hand, which plays only the root of each chord.
+Try a gentle swing: play each chord slightly after beat 2 and let it ring.
+Watch for: hitting all four notes at full weight. Let the top note sing a little more.
+Easier: leave out the second note from the bottom.
+Harder: edit the exercise and choose F or B♭.`,
+
+'Pentatonic improvising': `Hold A and E together, low down, with your left hand. Play them again whenever the sound fades.
+The right hand uses only the notes marked on the keyboard. Any of them will sound good.
+Start with three notes next to each other and make up a short phrase.
+Play for two bars, then leave two bars empty. Use the gap to hum what comes next.
+Finish on an A when you want a phrase to sound settled.
+Watch for: running up and down the scale. Think in short sentences.
+Easier: keep one rhythm and change only the notes.
+Harder: add the note between D and E for a blues sound.`,
+
+'Pedal changes': `Use the right-hand pedal, with your heel on the floor and the ball of your foot on the pedal.
+Play the first chord, then press the pedal just after it.
+As you play the next chord, let the pedal up at the same moment, then press it again straight away.
+Count it out: the hands go down on 1, the foot comes up on 1 and goes back down on 2.
+Listen at each change. The old chord should stop completely and the new one should ring with no gap.
+Watch for: blurred chords. That means the pedal came up too late or not all the way.
+Easier: play one note at a time in place of chords.
+Harder: change chord every two clicks.`,
+
+'Song section at slow tempo': `Pick the hardest four bars of a piece you are learning, not the whole piece.
+Edit this exercise before you start. Set the start BPM to a speed you can play perfectly, and "Stop at BPM" to the speed of the piece.
+Play each hand alone, then together. Write down the fingering that works and always use it.
+Find the exact spot that goes wrong. Loop just the notes on either side of it, then add one beat before and after.
+If you make the same mistake twice, use Drop back.
+Watch for: practising the mistake. Slow and correct beats fast and nearly right.`,
+
+'Sight-reading': `Open a book or sheet you have not played before, easier than your current pieces.
+Look before you play: check the key signature, the time signature and the highest and lowest notes.
+Set a slow tempo and count one bar out loud.
+Play without stopping. If you miss a note, leave it and keep your place.
+Keep your eyes on the page and slightly ahead of your hands.
+Watch for: going back to fix mistakes. The aim is to keep moving.
+Easier: play one hand only.`,
+};
+const builtIn = name => { const k = name.trim().toLowerCase(); const hit = Object.keys(GUIDES).find(g => g.toLowerCase() === k); return hit ? GUIDES[hit] : ''; };
+const guideOf = x => x.guide == null ? builtIn(x.name) : x.guide;      // null: use the built-in guide, if there is one
+
+/* ===== STORE ===== */
+const KEY = 'piano-practice-v1';
+const Store = {
+  data: null, blocked: false,
+  load() {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch { this.fail(); }
+    let parsed = null;
+    if (raw) try { parsed = JSON.parse(raw); } catch {
+      try { localStorage.setItem(KEY + '-damaged', raw); } catch {}
+      $('#warn').textContent = 'Your saved data could not be read, so the app started fresh. A copy of the damaged data was kept.';
+    }
+    this.data = Logic.normData(parsed);
+  },
+  save() {
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); if (this.blocked) { this.blocked = false; $('#warn').textContent = ''; } }
+    catch { this.fail(); }
+  },
+  fail() { this.blocked = true; $('#warn').textContent = 'This browser is not saving your changes. Export a backup from Progress before you close the page.'; },
+  routine() { return this.data.routines.find(r => r.id === this.data.currentId) || this.data.routines[0]; },
+};
+
+/* ===== TICKER (worker timer, because pages in background tabs get slow timers) ===== */
+const Ticker = {
+  fns: new Set(),
+  init() {
+    const run = () => { for (const f of this.fns) f(); };
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], { type:'text/javascript' })));
+      w.onmessage = run;
+      w.onerror = () => { w.terminate(); setInterval(run, 25); };
+    } catch { setInterval(run, 25); }
+  },
+};
+
+/* ===== METRONOME (clicks are scheduled ahead on the audio clock) ===== */
+class Metronome {
+  constructor() { this.cfg = Logic.normMetro({}); this.bpm = 80; this.running = false; this.events = []; this.volume = .7; this.log = null; }
+  ensure() {
+    if (this.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try { this.ctx = new AC({ latencyHint:'interactive' }); } catch { return false; }
+    this.master = this.ctx.createGain(); this.master.gain.value = this.volume ** 2; this.master.connect(this.ctx.destination);
+    return true;
+  }
+  setVolume(v) { this.volume = v; if (this.ctx) this.master.gain.setTargetAtTime(v * v, this.ctx.currentTime, .01); }
+  start({ countIn = 0, onFirst, onBar }) {
+    this.stop();
+    if (!this.ensure()) return false;
+    this.ctx.resume();
+    this.bus = this.ctx.createGain(); this.bus.connect(this.master);
+    Object.assign(this, { running:true, onFirst, onBar, bar:-countIn, beat:0, sub:0, n:0, cur:this.bpm, next:this.ctx.currentTime + .12 });
+    const run = this.runId = {};
+    setTimeout(() => { if (this.running && this.runId === run && this.ctx.state !== 'running') toast('No sound is coming out. Check that your speakers or headphones are connected.'); }, 1500);
+    this.tick();
+    return true;
+  }
+  stop() { if (this.onStop && this.running) this.onStop(); if (this.bus) { this.bus.disconnect(); this.bus = null; } this.running = false; this.events = []; }
+  tick() {
+    if (!this.running) return;
+    const now = this.ctx.currentTime, ahead = document.hidden ? 1.2 : .1;
+    if (this.next < now - .25) this.next = now + .05;                 // long stall: carry on rather than rush
+    while (this.running && this.next < now + ahead) this.step(now);
+  }
+  step(now) {
+    const c = this.cfg, beats = c.accents.length, ci = this.bar < 0;
+    if (this.beat >= beats) { this.beat = 0; this.sub = 0; this.bar++; }
+    const t = this.next;
+    let info = null;
+    if (!this.beat && !this.sub && !ci) {
+      if (this.onFirst) { const f = this.onFirst; this.onFirst = null; f(t - now); }
+      if (this.onBar) info = this.onBar(this.bar, t - now);
+    }
+    if (!this.sub) this.cur = this.bpm;                               // a tempo change waits for the next beat, so clicks and notes stay together
+    const subs = ci ? 1 : c.sub, level = this.quiet && this.quiet() ? 0 : c.accents[this.beat];
+    if (ci) this.click(t, this.beat ? 1250 : 1650, .75);
+    else if (level) this.sub ? this.click(t, 740, .28) : this.click(t, level === 2 ? 1900 : 1050, level === 2 ? 1 : .62);
+    if (!this.sub) this.events.push({ t, beat:this.beat, ci, info });
+    if (!this.sub && !ci && this.onBeat) this.onBeat(this.n++, t, 60 / this.cur);
+    if (this.log) this.log.push({ t, bar:this.bar, beat:this.beat, sub:this.sub, bpm:this.cur });
+    this.next += 60 / this.cur / subs;
+    if (++this.sub >= subs) { this.sub = 0; if (++this.beat >= beats) { this.beat = 0; this.bar++; } }
+  }
+  tone(t, freq, gain, len, type, out) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .001); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(out); o.start(t); o.stop(t + len + .01);
+  }
+  click(t, f, g) { this.tone(t, f, g, .045, 'triangle', this.bus); }
+  chime(end) {
+    if (!this.ensure()) return;
+    this.ctx.resume();
+    (end ? [523, 659, 784, 1047] : [784, 1175]).forEach((f, i) => this.tone(this.ctx.currentTime + .03 + i * .16, f, .5, 1.1, 'sine', this.master));
+  }
+  /* Beat events whose sound is being heard now */
+  heard() {
+    if (!this.running) return [];
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || 0), out = [];
+    while (this.events.length && this.events[0].t <= now) out.push(this.events.shift());
+    return out;
+  }
+}
+
+/* ===== DOM HELPERS (text always goes in as text nodes, never as HTML) ===== */
+const $ = s => document.querySelector(s);
+function make(el, props, kids) {
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') Object.assign(el.style, v);
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(9)) if (c != null && c !== false) el.append(c);
+  if (props && props.value != null && el.tagName === 'SELECT') el.value = props.value;
+  return el;
+}
+const h = (tag, props, ...kids) => make(document.createElement(tag), props, kids);
+const s = (tag, props, ...kids) => make(document.createElementNS('http://www.w3.org/2000/svg', tag), props, kids);
+const setText = (el, t) => { if (el && el.textContent !== String(t)) el.textContent = t; };
+function fill(el, ...kids) {                                           // replace content, keeping keyboard focus where it was
+  const k = el.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  el.replaceChildren(...kids.flat(9).filter(x => x != null && x !== false));
+  if (k) { const t = el.querySelector(`[data-k="${CSS.escape(k)}"]`); if (t) t.focus({ preventScroll:true }); }
+}
+const Press = { down:false, jobs:new Map(),
+  wait(key, fn) { if (this.down) this.jobs.set(key, fn); return this.down; },
+  up() { Press.down = false; setTimeout(() => { const j = [...Press.jobs.values()]; Press.jobs.clear(); j.forEach(f => f()); }, 0); } };
+addEventListener('pointerdown', e => { Press.down = e.target.tagName !== 'SELECT'; }, true);
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, Press.up);
+const ICONS = { up:'M12 19V5M6 11l6-6 6 6', down:'M12 5v14M6 13l6 6 6-6', edit:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', copy:'M9 9h11v11H9zM15 9V4H4v11h5', del:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13' };
+const iconBtn = (icon, label, onclick, o = {}) => h('button', { class:'icon quiet', 'aria-label':label, title:label, onclick, ...o }, s('svg', { viewBox:'0 0 24 24', 'aria-hidden':'true' }, s('path', { d:ICONS[icon] })));
+const btn = (text, onclick, o = {}) => h('button', { type:'button', onclick, ...o }, text);
+const field = (label, el) => h('label', { class:'f' }, label, el);
+const select = (value, opts, on, o = {}) => h('select', { value, onchange:e => on(e.target.value), ...o }, opts.map(([v, l]) => h('option', { value:v }, l)));
+function number(value, min, max, on, o = {}) {                         // commits on change, snaps back to a valid number
+  return h('input', { type:'number', inputmode:'numeric', value, min, max, ...o, onchange:e => { value = Logic.int(e.target.value, min, max, value); e.target.value = value; on(value); } });
+}
+const check = (label, checked, on, o = {}) => h('label', { class:'c' }, h('input', { type:'checkbox', checked, onchange:e => on(e.target.checked), ...o }), label);
+let toastTimer;
+function toast(msg, action, fn) {
+  clearTimeout(toastTimer);
+  const el = $('#toast');
+  el.replaceChildren(msg, ...(action ? [btn(action, () => { el.replaceChildren(); fn(); })] : []));
+  toastTimer = setTimeout(() => el.replaceChildren(), action ? 8000 : 5000);
+}
+function dialog(title, body, buttons) {
+  const d = h('dialog', { 'aria-label':title }, h('h2', {}, title), body, h('div', { class:'row foot' }, buttons(() => d.close())));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+  return d;
+}
+
+/* ===== APP STATE ===== */
+const metro = new Metronome();
+const IDLE = { status:'idle' };
+let S = IDLE;                       // practice session: idle, countin, playing, paused, rest, timeup, done
+let solo = { on:false, ramper:null, t0:0, open:false };
+let view = 'plan', live = {}, dockLive = {};
+let refPattern = Music.norm({ type:'scale', root:0, scale:'major', hands:'B' });
+let chartName = null;
+const active = () => !['idle', 'done'].includes(S.status);
+const item = () => S.items[S.idx];
+const say = t => { $('#say').textContent = t; };
+
+function applyMetro(m, bpm) { metro.cfg = { sig:m.sig, sub:m.sub, accents:m.accents }; metro.bpm = bpm; }
+const barSecs = () => metro.cfg.accents.length * 60 / metro.bpm;
+
+/* ===== KEYBOARD AND STAFF DRAWINGS ===== */
+const HAND = { R:{ name:'Right hand', color:'#ffb224' }, L:{ name:'Left hand', color:'#74c8ff' } };
+/* Keyboard diagram. Returns the element plus methods to light keys, show the user's own key presses and mark the next keys to play. */
+function keyboard(b, frame, labels) {
+  const notes = b.frames[frame].notes, all = b.events.flatMap(e => e.notes.map(x => x.m));
+  let lo = Math.min(...all), hi = Math.max(...all);
+  lo -= lo % 12; if (hi % 12) hi += 12 - hi % 12;                     // whole octaves, C to C
+  if (hi - lo < 24) hi += 12;
+  const W = 44, H = 170, BW = 27, BH = 104, TOP = 24, whites = [], pos = {}, keys = {}, marks = {}, kids = [[], []], dots = [];
+  for (let m = lo; m <= hi; m++) if (!Music.black(m)) { pos[m] = whites.length * W; whites.push(m); }
+  for (let m = lo; m <= hi; m++) if (Music.black(m)) pos[m] = pos[m - 1] + W - BW / 2;
+  for (let m = lo; m <= hi; m++) {
+    const bl = Music.black(m), w = bl ? BW : W;
+    const down = e => { e.preventDefault(); Keys.down(m, e.timeStamp, 'screen'); const up = () => { Keys.up(m); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); };
+    keys[m] = s('rect', { class:bl ? 'key bk' : 'key', x:pos[m], y:TOP, width:w, height:bl ? BH : H, rx:4, onpointerdown:down });
+    kids[bl ? 1 : 0].push(keys[m]);
+    marks[m] = s('text', { class:'mark', x:pos[m] + w / 2, y:17, 'text-anchor':'middle' });
+    if (m % 12 === 0 && notes.filter(x => x.m === m).length < 2) dots.push(s('text', { class:'oct', x:pos[m] + 5, y:TOP + H - 6 }, 'C' + (m / 12 - 1)));
+  }
+  const mid = m => pos[m] + (Music.black(m) ? BW : W) / 2, tag = x => labels === 'notes' ? Music.pretty(x.n) : labels === 'degrees' ? Music.pretty(x.g) : x.f;
+  for (const x of notes) {
+    const bl = Music.black(x.m), shared = notes.some(y => y.m === x.m && y.h !== x.h), r = bl ? 11.5 : shared ? 13 : 14;
+    const cx = mid(x.m), cy = TOP + (bl ? BH - 17 : shared ? H - 17 : H - 40) - (shared && x.h === 'L' ? r * 2 + 4 : 0);   // a key both hands use shows two markers
+    const box = { fill:HAND[x.h].color, stroke:'#111214', 'stroke-width':2, 'pointer-events':'none' };
+    dots.push(x.x ? s('rect', { x:cx - r, y:cy - r, width:r * 2, height:r * 2, rx:3, ...box }) : s('circle', { cx, cy, r, ...box }),
+      s('text', { x:cx, y:cy + 5, 'text-anchor':'middle', 'font-size':String(tag(x)).length > 2 ? 11 : bl ? 14 : 16, 'font-weight':700, fill:'#111214', 'pointer-events':'none' }, tag(x)));
+  }
+  const bars = ['L', 'R'].filter(hd => notes.some(x => x.h === hd)).map(hd => {     // name each hand under the keys it plays
+    const ms = notes.filter(x => x.h === hd).map(x => x.m), x1 = pos[Math.min(...ms)], x2 = pos[Math.max(...ms)] + (Music.black(Math.max(...ms)) ? BW : W), y = TOP + H + 14;
+    return s('g', {}, s('line', { x1:x1 + 2, x2:x2 - 2, y1:y, y2:y, stroke:HAND[hd].color, 'stroke-width':4 }), s('text', { x:(x1 + x2) / 2, y:y + 20, 'text-anchor':'middle', 'font-size':15, fill:'#f3f1ea' }, HAND[hd].name));
+  });
+  const w = whites.length * W, svg = s('svg', { viewBox:`-1 0 ${w + 2} ${TOP + H + 42}`, role:'img', preserveAspectRatio:'xMinYMin meet', style:{ width:'100%', maxWidth:w * 1.08 + 'px', minWidth:Math.min(w * .62, 640) + 'px', display:'block' },
+    'aria-label':b.title + '. ' + ['R', 'L'].map(hd => notes.filter(x => x.h === hd)).filter(l => l.length).map(l => HAND[l[0].h].name + ': ' + l.map(x => `${Music.pretty(x.n)} finger ${x.f}`).join(', ')).join('. ') }, kids[0], kids[1], Object.values(marks), bars, dots);
+  const el = h('div', { class:'scroll kb' }, svg), lit = { R:[], L:[] };
+  if (notes.length) requestAnimationFrame(() => { el.scrollLeft = pos[Math.min(...notes.map(x => x.m))] / w * el.scrollWidth - 20; });
+  return { el,
+    light(hand, ms) { for (const m of lit[hand]) keys[m].classList.remove('lit' + hand); lit[hand] = ms.filter(m => keys[m]); for (const m of lit[hand]) keys[m].classList.add('lit' + hand); },
+    press(m, v) { const k = keys[m]; if (!k) return; k.classList.add(v === 'ok' ? 'ok' : v === 'bad' ? 'bad' : 'held'); marks[m].textContent = v === 'ok' ? '✓' : v === 'bad' ? '×' : ''; marks[m].setAttribute('class', 'mark ' + (v || '')); },
+    release(m) { if (keys[m]) { keys[m].classList.remove('ok', 'bad', 'held'); marks[m].textContent = ''; } },
+    next(ms) { for (const m in keys) keys[m].classList.toggle('next', ms.includes(+m)); } };
+}
+
+/* Staff. Lines are 10 units apart, so one step up the scale is 5 units. */
+const GLYPH = {
+  treble:'M2 3C-3 5 -6 -1 -2 -5C3 -10 12 -6 11 2C10 11 -2 13 -8 6C-15 -3 -8 -12 -1 -19C6 -26 9 -33 6 -41C3 -46 -1 -41 -2 -34C-3 -26 0 -14 2 -3L6 21C7 29 1 33 -4 30C-7 28 -6 23 -2 23',
+  bass:'M-9 1C-12 -8 -2 -13 5 -9C14 -3 8 14 -10 23',
+  '#':'M-2.5 -10V11M2.5 -11V10M-5 -2.5L5 -5.5M-5 5.5L5 2.5', b:'M-3 -14V6C1 4 5 0 3.5 -3C2 -5.500 -1 -4 -3 -1.500', n:'M-3 -12V5L3 3M3 12V-5L-3 -3', '##':'M-4 -4L4 4M-4 4L4 -4',
+};
+const diaOf = x => Music.LETTERS.indexOf(x.n[0]) + 7 * (Math.floor((x.m - Music.accOf(x.n)) / 12) - 1);   // steps up the staff, C0 = 0
+function staff(b) {
+  const hands = ['R', 'L'].filter(hd => b.events.some(e => e.h === hd)), BOT = { R:30, L:18 }, sig = b.sig || {}, kids = [], groups = {};
+  const times = [...new Set(b.events.map(e => +e.t.toFixed(4)))], dt = Math.min(4, ...times.slice(1).map((t, i) => t - times[i])), gap = b.chordal && dt >= 1 ? 62 : 31;
+  const sharps = ['F','C','G','D','A','E','B'].filter(l => sig[l] > 0), flats = ['B','E','A','D','G','C','F'].filter(l => sig[l] < 0), signs = sharps.length || flats.length;
+  const x0 = 62 + signs * 11 + 22, bar = t => b.barred ? Math.floor(t / 4 + 1e-6) : 0, X = t => x0 + t / dt * gap + bar(t) * 20;
+  const glyph = (k, x, y, w = 1.8) => s('path', { d:GLYPH[k], transform:`translate(${x} ${y})`, fill:'none', stroke:'currentColor', 'stroke-width':w, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+  const line = (x1, y1, x2, y2, w, o = {}) => s('line', { x1, y1, x2, y2, stroke:'currentColor', 'stroke-width':w, ...o });
+  let y = 0;
+  const base = {}, width = X(Math.max(...b.events.map(e => e.t + (b.barred && e.d > 4 ? 4 : 0)))) + (b.chordal ? 74 : 40);
+  for (const hd of hands) {
+    const ds = b.events.filter(e => e.h === hd).flatMap(e => e.notes.map(diaOf)), up = Math.max(0, Math.max(...ds) - BOT[hd] - 8) * 5, low = Math.max(0, BOT[hd] - Math.min(...ds)) * 5;
+    base[hd] = y + (hd === 'R' ? 62 : 34) + up + 40;
+    y = base[hd] + Math.max(low, 8) + (hd === 'L' ? 62 : 26);
+  }
+  const top = base[hands[0]] - 40, bottom = base[hands.at(-1)];
+  for (const hd of hands) {
+    const by = base[hd], Y = d => by - (d - BOT[hd]) * 5;
+    for (let i = 0; i < 5; i++) kids.push(s('line', { x1:8, x2:width, y1:by - i * 10, y2:by - i * 10, stroke:'#85837c', 'stroke-width':1.2 }));
+    if (hd === 'R') kids.push(glyph('treble', 30, by - 10, 2.6));
+    else kids.push(glyph('bass', 32, by - 30, 3), s('circle', { cx:24, cy:by - 30, r:3.6, fill:'currentColor' }), s('circle', { cx:46, cy:by - 35, r:1.9, fill:'currentColor' }), s('circle', { cx:46, cy:by - 25, r:1.9, fill:'currentColor' }));
+    const at = sharps.length ? { F:38, C:35, G:39, D:36, A:33, E:37, B:34 } : { B:34, E:37, A:33, D:36, G:32, C:35, F:31 };   // the usual places, treble; bass is two octaves lower
+    (sharps.length ? sharps : flats).forEach((l, i) => kids.push(glyph(sharps.length ? '#' : 'b', 64 + i * 11, Y(at[l] - (hd === 'L' ? 14 : 0)))));
+    let state = {}, inBar = 0;
+    const evs = b.events.filter(e => e.h === hd), beams = {};
+    for (const e of evs) if (e.d < .9) (beams[Math.floor(e.t + 1e-6)] = beams[Math.floor(e.t + 1e-6)] || []).push(e);
+    const put = (e, t, d, tied) => {
+      if (bar(t) !== inBar) { inBar = bar(t); state = {}; }
+      const g = s('g', { class:'ev ' + hd }), ds = e.notes.map(diaOf), x = X(t), beam = d < .9 ? beams[Math.floor(t + 1e-6)] : null, set = (beam || [e]).flatMap(q => q.notes.map(diaOf));
+      const stemUp = set.reduce((a, c) => a + c, 0) / set.length < BOT[hd] + 4, hollow = d >= 2, whole = d >= 4;
+      let col = 0, lastAcc = -99;
+      e.notes.forEach((n, i) => {
+        const dia = ds[i], yy = Y(dia), shift = i && dia - ds[i - 1] === 1 && !(i > 1 && ds[i - 1] - ds[i - 2] === 1) ? 12 : 0, acc = Music.accOf(n.n), cur = state[dia] ?? (sig[n.n[0]] || 0);
+        for (let q = BOT[hd] - 2; q >= dia; q -= 2) g.append(line(x - 10, Y(q), x + 10 + shift, Y(q), 1.3));
+        for (let q = BOT[hd] + 10; q <= dia; q += 2) g.append(line(x - 10, Y(q), x + 10 + shift, Y(q), 1.3));
+        if (acc !== cur && !tied) {
+          col = dia - lastAcc < 6 ? col + 1 : 0; lastAcc = dia; state[dia] = acc;
+          const ax = x - 14 - col * 11;
+          if (acc === -2) g.append(glyph('b', ax - 8, yy), glyph('b', ax, yy)); else g.append(glyph(acc === 2 ? '##' : acc === 1 ? '#' : acc === -1 ? 'b' : 'n', ax, yy));
+        }
+        g.append(s('ellipse', { cx:x + shift, cy:yy, rx:whole ? 7 : 6.2, ry:whole ? 4.6 : 4.5, transform:whole ? null : `rotate(-20 ${x + shift} ${yy})`, fill:hollow ? 'none' : 'currentColor', stroke:'currentColor', 'stroke-width':hollow ? 2.1 : 1 }));
+        if (tied) g.append(s('path', { d:`M${X(t - 4) + 10} ${yy + 6}Q${(X(t - 4) + x) / 2} ${yy + 13} ${x - 10} ${yy + 6}`, fill:'none', stroke:'currentColor', 'stroke-width':1.6 }));
+      });
+      let hiY = Y(Math.max(...ds)) - 7, loY = Y(Math.min(...ds)) + 7;
+      if (!whole) {
+        const end = stemUp ? Y(Math.max(...set)) - 32 : Y(Math.min(...set)) + 32, sx = x + (stemUp ? 5.6 : -5.6);
+        g.append(line(sx, Y(stemUp ? Math.min(...ds) : Math.max(...ds)), sx, end, 1.6));
+        if (stemUp) hiY = end - 3; else loY = end + 3;
+        if (beam && beam.length > 1 && e === beam[0]) {
+          const ex = X(beam.at(-1).t) + (stemUp ? 5.6 : -5.6);
+          for (let q = 0; q < (d < .3 ? 2 : 1); q++) kids.push(line(sx - .8, end + (stemUp ? 2 : -2) + q * (stemUp ? 7 : -7), ex + .8, end + (stemUp ? 2 : -2) + q * (stemUp ? 7 : -7), 4));
+          if (Math.abs(d - 1 / 3) < .01 && beam.length === 3) kids.push(s('text', { x:(sx + ex) / 2, y:stemUp ? end - 5 : end + 14, 'text-anchor':'middle', 'font-size':12, 'font-style':'italic', fill:'currentColor' }, '3'));
+        }
+      }
+      if (!tied) {
+        const tri = Math.abs(d - 1 / 3) < .01, fs = e.notes.map(n => n.f);
+        if (hd === 'R') fs.forEach((f, i) => g.append(s('text', { x, y:Math.min(hiY, by - 42) - 5 - (tri && stemUp ? 11 : 0) - i * 14, 'text-anchor':'middle', 'font-size':14, fill:'currentColor' }, f)));
+        else [...fs].reverse().forEach((f, i) => g.append(s('text', { x, y:Math.max(loY, by + 3) + 13 + (tri && !stemUp ? 12 : 0) + i * 14, 'text-anchor':'middle', 'font-size':14, fill:'currentColor' }, f)));
+      }
+      kids.push(g); (groups[e.id] = groups[e.id] || []).push(g);
+    };
+    for (const e of evs) { put(e, e.t, Math.min(e.d, 4), false); if (e.d > 4 && b.barred) put(e, e.t + 4, 4, true); }
+  }
+  kids.push(line(8, top, 8, bottom, 1.6));
+  if (b.barred) for (let t = 4; t < b.len - .01; t += 4) kids.push(line(X(t) - 34 + (gap < 40 ? 8 : 0), top, X(t) - 34 + (gap < 40 ? 8 : 0), bottom, 1.3));
+  kids.push(line(width - 6, top, width - 6, bottom, 1.4), line(width - 1, top, width - 1, bottom, 3.5));
+  const el = h('div', { class:'scroll staff' }, s('svg', { viewBox:`0 0 ${width + 2} ${y}`, role:'img', 'aria-label':'Staff notation for ' + b.title, style:{ width:'100%', maxWidth:width * 1.35 + 'px', minWidth:Math.min(width, width * .8) + 'px', display:'block' } }, kids));
+  let on = { R:[], L:[] };
+  return { el, light(hand, id) { for (const g of on[hand]) g.classList.remove('on'); on[hand] = id == null ? [] : groups[id] || []; for (const g of on[hand]) g.classList.add('on');
+    const g = on[hand][0]; if (g && el.scrollWidth > el.clientWidth + 4) { const r = g.getBoundingClientRect(), q = el.getBoundingClientRect(); if (r.left < q.left + 60 || r.right > q.right - 60) el.scrollLeft += r.left - q.left - 90; } } };
+}
+
+/* ===== PIANO SOUND (made here, so no sample files are needed) ===== */
+const Piano = {
+  cache:new Map(), out:null,
+  ready() {
+    if (!metro.ensure()) return false;
+    if (!this.out) { const c = metro.ctx, comp = c.createDynamicsCompressor(); this.out = c.createGain(); this.volume(Store.data.settings.pianoVolume); this.out.connect(comp).connect(c.destination); }
+    return true;
+  },
+  volume(v) { if (this.out) this.out.gain.setTargetAtTime(v * v * .55, metro.ctx.currentTime, .01); },
+  buffer(m) {                                                         // a struck string: slightly stretched overtones, higher ones fading sooner
+    if (this.cache.has(m)) return this.cache.get(m);
+    const c = metro.ctx, sr = c.sampleRate, n = Math.floor(sr * 2.6), buf = c.createBuffer(1, n, sr), d = buf.getChannelData(0), f = 440 * 2 ** ((m - 69) / 12), K = Math.min(14, Math.floor(9000 / f));
+    for (let k = 1; k <= K; k++) {
+      const w = 2 * Math.PI * f * k * Math.sqrt(1 + 4e-4 * k * k) / sr, amp = (k % 7 ? 1 : .3) / k ** (1.15 + (m - 36) / 90), fall = Math.exp(-(.9 + (m - 36) / 34 + k * .55) / sr), co = 2 * Math.cos(w);
+      let a = 0, b = Math.sin(w), e = amp;
+      for (let i = 0; i < n; i++) { d[i] += a * e; const t = co * b - a; a = b; b = t; e *= fall; }
+    }
+    let peak = 0; const att = Math.floor(sr * .003), end = Math.floor(sr * .05);
+    for (let i = 0; i < n; i++) { if (i < att) d[i] *= i / att; if (i > n - end) d[i] *= (n - i) / end; peak = Math.max(peak, Math.abs(d[i])); }
+    for (let i = 0; i < n; i++) d[i] *= .5 / peak;
+    this.cache.set(m, buf); return buf;
+  },
+  note(m, t, len, bus, vel = .85) {
+    const c = metro.ctx, src = c.createBufferSource(), g = c.createGain(), off = t + Math.max(.08, len);
+    src.buffer = this.buffer(m); g.gain.setValueAtTime(vel, t); g.gain.setValueAtTime(vel, off); g.gain.exponentialRampToValueAtTime(.001, off + .16);
+    src.connect(g).connect(bus || this.out); src.start(t); src.stop(off + .2);
+  },
+  tap(m) { if (this.ready()) { metro.ctx.resume(); this.note(m, metro.ctx.currentTime + .005, 1.1); } },
+  warm(b) {                                                           // prepare sounds a few at a time, so the click is never held up
+    if (!metro.ctx) return;
+    const list = [...new Set(b.events.flatMap(e => e.notes.map(x => x.m)))].filter(m => !this.cache.has(m));
+    const go = () => { if (list.length) { this.buffer(list.shift()); setTimeout(go, 4); } };
+    go();
+  },
+};
+
+/* ===== PLAYER: plays and follows the current pattern on the metronome's clock ===== */
+const Player = {
+  built:null, key:'', on:false, loop:true, start:null, pass:0, ref:false,
+  use(p) {
+    const key = p ? JSON.stringify(p) : '';
+    if (key === this.key) return;
+    this.key = key; this.built = p ? Music.build(p) : null; this.start = null; Check.reset();
+    if (this.built) Piano.warm(this.built);
+  },
+  halt() { this.start = null; if (this.bus) { const b = this.bus; this.bus = null; b.gain.setTargetAtTime(0, metro.ctx.currentTime, .015); setTimeout(() => b.disconnect(), 150); } Check.cut(); dark(); },
+  beat(n, t, dur) {                                                   // called as each beat is scheduled, slightly before it sounds
+    if (!this.built || !(this.on || Check.mode() === 'time') || Check.mode() === 'wait') { this.start = null; return; }
+    const beats = metro.cfg.accents.length;
+    if (this.start == null) { if (n % beats) return; this.start = n; }
+    const size = Math.ceil((this.built.len - 1e-6) / beats) * beats, at = n - this.start, pos = at % size;
+    if (this.ref && !this.loop && at >= size) { if (at === size) metro.events.push({ t, end:true }); return; }
+    if (!pos) Check.begin(++this.pass, metro.cur);
+    if (this.on && !this.bus && Piano.ready()) { this.bus = metro.ctx.createGain(); this.bus.connect(Piano.out); }
+    const play = Store.data.settings.play;
+    for (const e of this.built.events) {
+      if (Math.floor(e.t + 1e-6) !== pos) continue;
+      const when = t + (e.t - pos) * dur;
+      if (this.on && (play === 'B' || play === e.h || this.built.p.hands !== 'B' && play !== '0')) for (const x of e.notes) { Piano.note(x.m, when, e.d * dur * .94, this.bus); if (metro.log) metro.log.push({ t:when, m:x.m, id:e.id }); }
+      metro.events.push({ t:when, note:e });
+      Check.expect(e, when, dur);
+    }
+  },
+};
+metro.onBeat = (n, t, dur) => Player.beat(n, t, dur);
+metro.onStop = () => Player.halt();
+
+/* ===== CHECKING what the user plays against the pattern ===== */
+const Check = {
+  i:0, got:new Set(), errors:0, rounds:0, exp:[], passes:new Map(), total:{ hit:0, miss:0, wrong:0, sum:0 }, best:null, seq:'',
+  reset() { this.i = 0; this.got = new Set(); this.errors = 0; this.rounds = 0; this.exp = []; this.passes = new Map(); this.total = { hit:0, miss:0, wrong:0, sum:0 }; this.best = null; },
+  mode() {                                                            // 'wait', 'time' or 'off'
+    const m = Store.data.settings.midi.mode;
+    if (!Player.built || view !== (active() ? 'practice' : 'reference')) return 'off';
+    return m === 'wait' ? 'wait' : m === 'time' && Midi.state === 'ready' ? 'time' : 'off';
+  },
+  hands() { const p = Player.built.p.hands, play = Store.data.settings.play; return p === 'B' ? Player.on && this.mode() === 'time' && (play === 'R' || play === 'L') ? [play === 'R' ? 'L' : 'R'] : ['R', 'L'] : [p]; },   // if the app plays one hand, the other is yours
+  same: (a, b) => Store.data.settings.midi.tol ? (a - b) % 12 === 0 : a === b,
+  steps() { const hs = this.hands(); return Player.built.steps.map(q => q.ev.filter(e => hs.includes(e.h)).flatMap(e => e.notes.map(x => x.m))).filter(q => q.length); },
+  want() { return this.steps()[this.i] || []; },
+  note(m, ts) {
+    const mode = this.mode();
+    if (mode === 'wait') {
+      const want = this.want(), hit = want.find(x => !this.got.has(x) && this.same(m, x));
+      if (hit == null) { if (want.some(x => this.same(m, x))) return 'ok'; this.errors++; return 'bad'; }
+      this.got.add(hit);
+      if (this.got.size === want.length) { this.got = new Set(); if (++this.i >= this.steps().length) { this.i = 0; this.rounds++; } }
+      return 'ok';
+    }
+    if (mode !== 'time' || !metro.running || !this.passes.size) return '';
+    const at = ts - Store.data.settings.midi.offset;
+    let best = null;
+    for (const e of this.exp) if (!e.done && this.same(m, e.m) && Math.abs(at - e.at) <= e.win && (!best || Math.abs(at - e.at) < Math.abs(at - best.at))) best = e;
+    if (best) { best.done = true; const p = this.passes.get(best.pass); p.hit++; p.sum += at - best.at; return 'ok'; }
+    const due = this.exp.filter(e => e.at <= at + 200).at(-1), p = this.passes.get(due ? due.pass : [...this.passes.keys()].at(-1));
+    if (p) p.wrong++;
+    return 'bad';
+  },
+  begin(id, bpm) { if (this.mode() === 'time') this.passes.set(id, { hit:0, miss:0, wrong:0, sum:0, bpm }); },
+  expect(e, t, dur) {
+    if (this.mode() !== 'time' || !this.hands().includes(e.h)) return;
+    const at = performance.now() + (t - metro.ctx.currentTime + (metro.ctx.outputLatency || 0)) * 1000, win = Logic.clamp(e.d * dur * 450, 70, 180);
+    for (const x of e.notes) this.exp.push({ at, m:x.m, win, pass:Player.pass });
+  },
+  sweep() {                                                           // notes whose moment has passed, and loops that are complete
+    if (!this.exp.length && !this.passes.size) return;
+    const now = performance.now() - Store.data.settings.midi.offset;
+    this.exp = this.exp.filter(e => { if (now - e.at <= e.win + 30) return true; const p = this.passes.get(e.pass); if (p && !e.done) p.miss++; return false; });
+    for (const [id, p] of this.passes) if (id < Player.pass && !this.exp.some(e => e.pass === id)) this.close(id, p, true);
+  },
+  close(id, p, whole) {
+    this.passes.delete(id);
+    if (!p.hit && !p.wrong) return;                                   // nothing played this time round: not counted
+    for (const k of ['hit', 'miss', 'wrong', 'sum']) this.total[k] += p[k];
+    if (whole && p.hit / (p.hit + p.miss + p.wrong) >= .95) this.best = Math.max(this.best || 0, p.bpm);
+  },
+  cut() { const now = performance.now(); this.exp = this.exp.filter(e => e.at <= now); this.exp.forEach(e => { const p = this.passes.get(e.pass); if (p && !e.done) p.miss++; }); this.exp = []; for (const [id, p] of this.passes) this.close(id, p, false); },
+  score() {                                                           // { acc: percent right, late: average ms } or null if nothing was played
+    const t = { ...this.total };
+    for (const p of this.passes.values()) if (p.hit || p.wrong) for (const k of ['hit', 'miss', 'wrong', 'sum']) t[k] += p[k];
+    const n = t.hit + t.miss + t.wrong;
+    return n && (t.hit || t.wrong) ? { acc:Math.round(t.hit / n * 100), late:t.hit ? Math.round(t.sum / t.hit) : 0 } : null;
+  },
+};
+const lateText = ms => Math.abs(ms) < 15 ? 'on the beat' : `about ${Math.abs(ms)} ms ${ms > 0 ? 'late' : 'early'}`;
+
+/* ===== MIDI KEYBOARD ===== */
+const Midi = {
+  state:'off', name:'', access:null, repaint:null,                    // off, asking, none, ready, denied, unsupported
+  async connect(quiet) {
+    if (!navigator.requestMIDIAccess) { this.set('unsupported'); return; }
+    this.set('asking');
+    try { this.access = await navigator.requestMIDIAccess(); } catch { this.set(quiet ? 'off' : 'denied'); return; }
+    this.access.onstatechange = () => this.scan();
+    this.scan();
+  },
+  scan() {
+    const ins = [...this.access.inputs.values()].filter(i => i.state === 'connected'), was = this.state;
+    for (const i of ins) i.onmidimessage = e => this.message(e);
+    const name = ins.map(i => i.name || 'MIDI keyboard').join(', ');
+    if (name === this.name && was === (ins.length ? 'ready' : 'none')) return;
+    this.name = name;
+    if (was === 'ready' && !ins.length) { for (const m of [...Keys.held]) Keys.up(m); toast('Your MIDI keyboard was disconnected. Plug it back in and it will reconnect.'); }
+    if (was !== 'ready' && ins.length) toast(`Connected to ${name}.`);
+    this.set(ins.length ? 'ready' : 'none');
+  },
+  set(st) { this.state = st; if (this.repaint) this.repaint(); else if (view === 'practice' || view === 'reference') draw(); },
+  message(e) {
+    const [st, m, v] = e.data, cmd = st & 0xf0;
+    if (cmd === 0x90 && v) Keys.down(m, e.timeStamp || performance.now(), 'midi', v / 127); else if (cmd === 0x80 || cmd === 0x90) Keys.up(m);
+  },
+  text() {
+    return { off:'Not connected.', asking:'Waiting for your browser’s permission…', none:'No MIDI keyboard found. Plug it in by USB and switch it on; it will appear here by itself.', ready:`Connected to ${this.name}.`,
+      denied:'The browser blocked access to MIDI devices. Allow it in the site settings, next to the address bar, then try again.', unsupported:'This browser cannot use MIDI keyboards. Chrome and Edge can.' }[this.state];
+  },
+};
+const Keys = {
+  held:new Set(),
+  down(m, ts, from) {
+    this.held.add(m);
+    if (from === 'screen' || Store.data.settings.midi.sound) Piano.tap(m);
+    const v = Check.note(m, ts || performance.now());
+    for (const k of live.kbs || []) k.press(m, v);
+    showTarget();
+  },
+  up(m) { this.held.delete(m); for (const k of live.kbs || []) k.release(m); },
+};
+function dark() { const P = live.panel; if (P) for (const hd of ['R', 'L']) { P.kb.light(hd, []); if (P.staff) P.staff.light(hd, null); } }
+function lightNote(e) {
+  const P = live.panel;
+  if (!P || P.b !== Player.built) return;
+  if (e.fr !== P.frame) P.show(e.fr);
+  P.kb.light(e.h, e.notes.map(x => x.m)); if (P.staff) P.staff.light(e.h, e.id);
+}
+function showTarget() {                                               // "Wait for me": mark the keys to play next
+  const P = live.panel;
+  if (!P || P.b !== Player.built) return;
+  if (Check.mode() !== 'wait') { P.kb.next([]); return; }
+  const hs = Check.hands(), steps = P.b.steps.filter(q => q.ev.some(e => hs.includes(e.h))), q = steps[Check.i];
+  if (!q) return;
+  if (q.ev[0].fr !== P.frame) P.show(q.ev[0].fr);
+  P.kb.next(Check.want().filter(m => !Check.got.has(m)));
+  if (P.staff) for (const hd of ['R', 'L']) { const e = q.ev.find(z => z.h === hd); P.staff.light(hd, e && hs.includes(hd) ? e.id : null); }
+}
+/* Apply a change of mode, sound or hands while something may be playing */
+function syncPlay() {
+  if (Check.mode() === 'wait') dark();
+  showTarget();
+}
+
+/* ===== PATTERN PANEL: keyboard, staff and controls; used on Practice and Reference ===== */
+function patternPanel(p, set, isRef) {
+  const st = Store.data.settings, busy = isRef && active();
+  if (!busy) Player.use(p);
+  const b = busy ? Music.build(p) : Player.built, P = { b, frame:0, staff:null, kb:null }, box = h('div', {}), chips = h('div', { class:'ctl chips' });
+  const opt = (k, v) => { st[k] = v; Store.save(); draw(); };
+  P.show = f => {
+    P.frame = f; const old = P.kb;
+    P.kb = keyboard(b, f, st.labels);
+    if (old) live.kbs = (live.kbs || []).filter(k => k !== old);
+    (live.kbs = live.kbs || []).push(P.kb);
+    box.replaceChildren(P.kb.el);
+    for (const m of Keys.held) P.kb.press(m, '');
+    [...chips.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i === f)));
+  };
+  if (b.frames.length > 1) chips.append(...b.frames.map((f, i) => btn(f.label, () => { P.show(i); showTarget(); }, { 'data-k':'fr' + i })));
+  P.show(0);
+  if (st.staff) P.staff = staff(b);
+  live.panel = P; live.score = h('p', { class:'small', role:'status' });
+  const on = isRef ? Player.on && solo.on : st.listen, wait = st.midi.mode === 'wait', canPlay = !busy && (isRef || item().metro.on);
+  const seg = h('div', { class:'seg', role:'group', 'aria-label':'Hands' }, [['L', 'Left'], ['R', 'Right'], ['B', 'Both']].filter(([k]) => p.type !== 'lh' || k !== 'R').map(([k, l]) => h('button', { 'aria-pressed':String(p.hands === k), 'data-k':'hd' + k, onclick:() => set({ ...p, hands:k }) }, l)));
+  const el = h('section', { class:'panel' },
+    h('div', { class:'row mid' }, h('h2', { class:'grow', style:{ flexBasis:'300px' } }, b.title), seg,
+      canPlay && !wait && btn(on ? (isRef ? 'Stop' : 'Stop listening') : 'Listen', () => Listen.toggle(isRef), { class:on || !isRef ? null : 'primary', 'data-k':'listen', 'aria-pressed':String(!!on) }),
+      canPlay && !wait && p.hands === 'B' && h('label', { class:'c small' }, 'App plays', select(st.play, [['B', 'Both hands'], ['R', 'Right hand'], ['L', 'Left hand'], ['0', 'Lights only']], v => opt('play', v), { 'data-k':'play' })),
+      isRef && !busy && !wait && check('Loop', Player.loop, v => { Player.loop = v; }, { 'data-k':'loop' })),
+    b.frames.length > 1 && chips, box,
+    h('p', { class:'small dim' }, [`${b.std ? 'Standard' : 'Suggested'} fingering`, b.frames[0].notes.some(x => x.x) && 'a square marks where the thumb passes under or a finger crosses over', 'click a key to hear it'].filter(Boolean).join('; ') + '.'),
+    P.staff && P.staff.el,
+    h('div', { class:'row mid' },
+      h('label', { class:'c small' }, 'Show on keys', select(st.labels, [['fingers', 'Fingers'], ['notes', 'Note names'], ['degrees', 'Intervals']], v => opt('labels', v), { 'data-k':'labels' })),
+      check('Staff', st.staff, v => opt('staff', v), { 'data-k':'staff' }),
+      !busy && h('label', { class:'c small' }, 'When I play', select(st.midi.mode, [['time', 'Check my timing (MIDI)'], ['wait', 'Wait for me'], ['off', 'Just light the keys']], v => { st.midi.mode = v; Store.save(); Check.reset(); if (v === 'wait' && isRef) Listen.stop(); draw(); syncPlay(); }, { 'data-k':'mode2' })),
+      btn(Midi.state === 'ready' ? 'MIDI keyboard: on' : 'Connect MIDI keyboard', midiDialog, { class:'quiet', 'data-k':'midi' })),
+    live.score);
+  return el;
+}
+const Listen = {
+  toggle(isRef) {
+    if (!isRef) { const st = Store.data.settings; st.listen = !st.listen; Store.save(); Player.on = st.listen; if (!Player.on) Player.halt(); draw(); return; }
+    if (Player.on && solo.on) { this.stop(); return; }
+    Player.ref = true; Player.on = true; Player.start = null; this.own = !solo.on;
+    if (!solo.on) Solo.start();
+    draw();
+  },
+  stop() { if (!Player.ref) return; const was = Player.on; Player.on = false; Player.ref = false; if (was) Player.halt(); if (this.own && solo.on) Solo.stop(); this.own = false; if (view === 'reference') draw(); },
+};
+function midiDialog() {
+  const box = h('div', { class:'stack' }), m = Store.data.settings.midi;
+  const paint = () => {
+    const sc = Check.score(), set = (k, v) => { m[k] = v; Store.save(); };
+    fill(box, h('p', { role:'status' }, Midi.text()),
+      Midi.state !== 'ready' && Midi.state !== 'unsupported' && h('div', {}, btn(Midi.state === 'off' ? 'Connect keyboard' : 'Try again', () => Midi.connect(), { class:'primary', disabled:Midi.state === 'asking', 'data-k':'mc' })),
+      h('p', { class:'dim' }, 'Use this with a digital piano or controller that has a USB or MIDI connection. Everything else in the app works without one.'),
+      check('Accept the right note in any octave (for small keyboards)', m.tol, v => set('tol', v), { 'data-k':'tol' }),
+      check('Play the app’s piano sound when I press keys', m.sound, v => set('sound', v), { 'data-k':'snd' }),
+      h('div', { class:'row mid' }, field('Timing adjustment (ms)', number(m.offset, -200, 300, v => set('offset', v), { 'data-k':'off' })),
+        sc && Math.abs(sc.late) >= 15 && btn(`Use my average (${m.offset + sc.late} ms)`, () => { set('offset', Logic.clamp(m.offset + sc.late, -200, 300)); Check.reset(); paint(); }, { 'data-k':'avg' })),
+      h('p', { class:'small dim' }, 'If you play on the beat but the app says you are late, your sound is delayed. Raise this number until it reads “on the beat”. Bluetooth speakers often need 150 ms or more.'));
+  };
+  Midi.repaint = paint; paint();
+  const d = dialog('MIDI keyboard', box, close => btn('Done', close, { class:'primary' }));
+  d.addEventListener('close', () => { Midi.repaint = null; if (view === 'practice' || view === 'reference') draw(); });
+}
+/* The answer to a random prompt, drawn on a keyboard */
+function answerView(label, pool) {
+  const pat = Music.answer(label, pool);
+  if (!pat) return h('p', { class:'dim' }, `There is no diagram for "${label}".`);
+  const kb = keyboard(Music.build(pat), 0, Store.data.settings.labels);
+  (live.kbs = live.kbs || []).push(kb);
+  return kb.el;
+}
+function drawAnswer(label) {
+  if (!live.answer) return;
+  live.kbs = live.panel ? [live.panel.kb] : [];
+  live.answer.replaceChildren(label ? answerView(label, item().prompt.pool) : h('p', { class:'dim' }, 'The answer appears with the first prompt.'));
+}
+function toggleAnswer() { const p = item().prompt; p.answer = !p.answer; draw(); }
+
+/* Pattern settings, used by the exercise editor and the Reference screen */
+function patternFields(get, set) {
+  const box = h('div', { class:'row' });
+  const paint = () => {
+    const p = get(), up = k => v => { set(Music.norm({ ...get(), [k]:/^\d+$/.test(v) && k !== 'quality' ? +v : v })); paint(); }, pairs = (o, i = 0) => Object.entries(o).map(([k, v]) => [k, i == null ? v : v[i]]);
+    const f = (label, k, opts) => field(label, select(p[k], opts, up(k), { 'data-k':'pf' + k }));
+    fill(box, f('Root', 'root', Music.ROOT_LABELS.map((l, i) => [i, l])),
+      p.type === 'five' && f('Kind', 'mode', [['major', 'Major'], ['minor', 'Minor']]), p.type === 'scale' && f('Scale', 'scale', pairs(Music.SCALES)),
+      (p.type === 'chord' || p.type === 'arp') && f('Chord', 'quality', pairs(Music.CHORDS).filter(([k]) => p.type === 'chord' || Music.ARPS.includes(k))),
+      p.type === 'chord' && f('Inversion', 'inv', [['all', 'All, up and down'], ...Music.CHORDS[p.quality][2].map((_, i) => [i, Music.INV[i]])]),
+      p.type === 'prog' && f('Progression', 'prog', pairs(Music.PROGS)), p.type === 'lh' && f('Style', 'style', pairs(Music.STYLES, null)),
+      p.octaves && f('Octaves', 'octaves', [[1, '1'], [2, '2']]), p.per && f('Notes per click', 'per', [1, 2, 3, 4].map(n => [n, n])), p.hold && f('Clicks per chord', 'hold', [1, 2, 4].map(n => [n, n])),
+      f('Hands', 'hands', [['R', 'Right'], ['L', 'Left'], ['B', 'Both']].filter(([k]) => p.type !== 'lh' || k !== 'R')));
+  };
+  paint();
+  return box;
+}
+
+/* ===== SESSION ===== */
+const Session = {
+  start() {
+    const r = Store.routine();
+    if (!r.items.length) { toast('Add an exercise first.'); go('plan'); return; }
+    Solo.stop();
+    S = { status:'', items:structuredClone(r.items), limit:r.mins * 60, elapsed:0, over:false, review:null,
+      record:{ id:Logic.uid(), ts:Date.now(), routine:r.name, entries:[] } };
+    Wake.on(); Player.ref = false; view = 'practice';
+    this.begin(0); go('practice');
+  },
+  begin(i) {
+    S.idx = i; S.ex = 0; S.dur = item().secs; S.prompt = null;
+    Player.use(item().pattern); Check.reset();
+    const m = item().metro;
+    applyMetro(m, m.bpm);
+    S.ramper = new Logic.Ramper(m.ramp, m.bpm);
+    say(item().name);
+    this.play();
+  },
+  play() {
+    S.last = performance.now(); S.clockAt = null;
+    Player.use(item().pattern); Player.on = Store.data.settings.listen;
+    if (item().metro.on) {
+      S.ramper.restart();
+      S.status = 'countin';
+      const ok = metro.start({ countIn:Check.mode() === 'wait' ? 0 : Store.data.settings.countIn,
+        onFirst:delay => { S.clockAt = performance.now() + delay * 1000; },
+        onBar:(bar, delay) => this.bar(delay) });
+      if (!ok) { S.status = 'playing'; toast('This browser cannot play the metronome. The timer still works.'); }
+    } else S.status = 'playing';
+    sdraw();
+  },
+  bar(delay) {
+    const at = performance.now() + delay * 1000;
+    const t = S.ex + (at - (S.status === 'countin' ? S.clockAt : S.last)) / 1000;
+    if (!metro.quiet()) metro.bpm = S.ramper.onBar(metro.bpm, t, S.dur, barSecs());
+    const p = item().prompt;
+    if (!p.on) return null;
+    const pool = Logic.poolOf(p);
+    if (!pool.length) return null;
+    const q = S.prompt;
+    if (!q) S.prompt = { cur:Logic.pick(pool, null), next:null, n:0 };
+    else if (++q.n >= p.every) { q.cur = q.next || Logic.pick(pool, q.cur); q.next = null; q.n = 0; }
+    if (S.prompt.n === p.every - 1) S.prompt.next = Logic.pick(pool, S.prompt.cur);
+    return { cur:S.prompt.cur, next:S.prompt.next };
+  },
+  tick() {
+    if (!active()) return;
+    const now = performance.now(), dt = (now - S.last) / 1000;
+    S.last = now;
+    if (S.status === 'countin' && S.clockAt != null && now >= S.clockAt) {
+      S.status = 'playing'; const d = (now - S.clockAt) / 1000; S.ex += d; S.elapsed += d; sdraw(); return;
+    }
+    if (S.status !== 'playing' && !(S.status === 'rest' && S.restLeft != null)) return;
+    if (dt > 10) { this.pause(); toast('Paused, because the computer was asleep.'); return; }
+    S.elapsed += dt;
+    if (S.status === 'playing') {
+      S.ex += dt;
+      if (S.ex >= S.dur) { S.elapsed -= S.ex - S.dur; S.ex = S.dur; this.finish(); return; }
+    } else {
+      S.restLeft -= dt;
+      if (S.restLeft <= 0) { S.elapsed += S.restLeft; this.begin(S.idx + 1); return; }
+    }
+    if (!S.over && S.elapsed >= S.limit + .05) this.timeUp();
+  },
+  commit(completed) {                                                 // saved at once, so closing the page loses only the current exercise
+    if (S.ex < 5) return;
+    const sc = Check.score(); S.sug = Check.best;
+    const m = item().metro, e = { id:Logic.uid(), ts:Date.now(), name:item().name, secs:Math.round(S.ex), startBpm:m.on ? m.bpm : null, endBpm:m.on ? metro.bpm : null, clean:null, note:'', completed, acc:sc ? sc.acc : null, late:sc ? sc.late : 0 };
+    S.record.entries.push(e);
+    if (!Store.data.sessions.includes(S.record)) Store.data.sessions.push(S.record);
+    Store.save();
+    S.review = e;
+  },
+  finish() {
+    metro.stop(); this.commit(true);
+    if (S.idx === S.items.length - 1) { this.end(); return; }
+    metro.chime();
+    const { rest, auto } = Store.data.settings;
+    if (auto && !rest) { this.begin(S.idx + 1); return; }
+    S.status = 'rest'; S.restLeft = auto ? rest : null;
+    say('Rest. Next: ' + S.items[S.idx + 1].name);
+    sdraw();
+  },
+  timeUp() {
+    S.back = S.status; S.status = 'timeup';
+    metro.stop(); metro.chime(true); say('Session time is up'); sdraw();
+  },
+  keepGoing() { S.over = true; if (S.back === 'rest') { S.status = 'rest'; S.last = performance.now(); sdraw(); } else this.play(); },
+  pause() {
+    if (!['countin', 'playing', 'rest'].includes(S.status)) return;
+    S.back = S.status === 'rest' ? 'rest' : 'playing';
+    metro.stop(); S.status = 'paused'; sdraw();
+  },
+  toggle() {
+    if (S.status === 'idle') this.start();
+    else if (S.status === 'rest') this.begin(S.idx + 1);
+    else if (S.status === 'paused') { if (S.back === 'rest') { S.status = 'rest'; S.last = performance.now(); sdraw(); } else this.play(); }
+    else this.pause();
+  },
+  resting() { return S.status === 'rest' || (S.status === 'paused' && S.back === 'rest'); },
+  next() {
+    if (!active() || S.status === 'timeup') return;
+    if (!this.resting()) { metro.stop(); this.commit(false); }
+    if (S.idx === S.items.length - 1) this.end(); else this.begin(S.idx + 1);
+  },
+  prev() {
+    if (!active() || S.status === 'timeup') return;
+    if (this.resting()) { this.begin(S.idx); return; }                 // during a rest, repeat the one just finished
+    metro.stop(); this.commit(false); this.begin(Math.max(0, S.idx - 1));
+  },
+  end() {
+    metro.stop(); metro.chime(true); Wake.off(); Player.on = false;
+    S.status = 'done'; document.title = 'Piano practice'; say('Session finished'); sdraw();
+  },
+  quit() {                                                            // "End session" and "Finish" buttons
+    if (!this.resting() && !(S.status === 'timeup' && S.back === 'rest')) this.commit(false);
+    this.end();
+  },
+};
+/* Session changes redraw only the practice screen and dock, so typing on other screens is never interrupted */
+const sdraw = () => view === 'practice' ? draw() : drawDock();
+
+/* ===== STANDALONE METRONOME ===== */
+const Solo = {
+  cfg: () => Store.data.metro,
+  start() {
+    const m = this.cfg();
+    if (!Player.ref) Player.on = false;
+    applyMetro(m, m.bpm);
+    solo.ramper = new Logic.Ramper(m.ramp, m.bpm); solo.t0 = performance.now();
+    solo.on = metro.start({ onBar:(bar, delay) => { metro.bpm = solo.ramper.onBar(metro.bpm, this.time() + delay, Infinity, barSecs()); } });
+    if (!solo.on) toast('This browser cannot play the metronome.');
+    drawDock();
+  },
+  time: () => (performance.now() - solo.t0) / 1000,
+  stop() {
+    if (!solo.on) return;
+    solo.on = false; metro.stop(); drawDock();
+    if (Player.ref) { Player.ref = Player.on = false; if (view === 'reference') draw(); }
+  },
+  toggle() { solo.on ? this.stop() : this.start(); },
+  changed() { Store.save(); if (solo.on) { const m = this.cfg(); metro.cfg = { sig:m.sig, sub:m.sub, accents:m.accents }; solo.ramper.r = m.ramp; } drawDock(); },
+};
+
+/* Tempo actions work on whichever metronome is in use */
+const Tempo = {
+  inSession: () => active() && item().metro.on && !Session.resting(),
+  set(bpm) {
+    bpm = Logic.clamp(Math.round(bpm), Logic.BPM_MIN, Logic.BPM_MAX);
+    if (active()) { if (!this.inSession()) return; metro.bpm = bpm; S.ramper.manual(bpm, S.ex); }
+    else {
+      const m = Solo.cfg();
+      if (solo.on) { metro.bpm = bpm; solo.ramper.manual(bpm, Solo.time()); }
+      if (!solo.on || m.ramp.mode === 'manual') { m.bpm = bpm; Store.save(); }
+    }
+    updateLive();
+  },
+  get: () => active() || solo.on ? metro.bpm : Solo.cfg().bpm,
+  nudge(d) { this.set(this.get() + d); },
+  ramper: () => active() ? S.ramper : solo.on ? solo.ramper : null,
+  dropBack() {
+    if (active() && !this.inSession()) return;
+    const r = this.ramper();
+    this.nudge(-(r ? r.r.step : 5));
+    if (r && r.r.mode !== 'manual') r.hold();
+    sdraw();
+  },
+  resume() { const r = this.ramper(); if (r) r.release(metro.bpm, active() ? S.ex : Solo.time()); sdraw(); },
+  taps: [],
+  tap() {
+    const t = performance.now();
+    if (this.taps.length && t - this.taps.at(-1) > 2200) this.taps = [];
+    this.taps.push(t); this.taps = this.taps.slice(-7);
+    if (this.taps.length > 2) this.set(60000 * (this.taps.length - 1) / (this.taps.at(-1) - this.taps[0]));
+  },
+};
+
+const Wake = {
+  want:false, lock:null,
+  async on() { this.want = true; try { if (navigator.wakeLock && !document.hidden) this.lock = await navigator.wakeLock.request('screen'); if (!this.want) this.off(); } catch {} },
+  off() { this.want = false; if (this.lock) { this.lock.release().catch(() => {}); this.lock = null; } },
+};
+
+/* ===== SHARED CONTROLS ===== */
+const SUBS = sig => sig.endsWith('8') ? [[1,'Eighths'],[2,'Sixteenths'],[3,'Sixteenth triplets'],[4,'Thirty-seconds']] : [[1,'Quarters'],[2,'Eighths'],[3,'Triplets'],[4,'Sixteenths']];
+const bpmUnit = sig => sig.endsWith('8') ? 'BPM, counting eighth notes' : 'BPM';
+const LEVEL = ['muted', 'normal', 'accent'];
+const beatRow = accents => h('div', { class:'beats', 'aria-hidden':'true' }, accents.map(a => h('span', { class:'beat l' + a })));
+function rampText(m) {
+  const r = m.ramp;
+  if (r.mode === 'manual' || r.target <= m.bpm) return m.bpm + ' BPM';
+  return `${m.bpm} → ${r.target} BPM, ` + (r.mode === 'bars' ? `+${r.step} every ${r.every} ${r.every === 1 ? 'bar' : 'bars'}` : r.mode === 'secs' ? `+${r.step} every ${r.secs} s` : 'spread evenly');
+}
+/* Metronome fields, used by the exercise editor and the dock. Changes m directly. */
+function metroFields(m, changed, isSolo) {
+  const box = h('div', { class:'stack' });
+  const paint = () => {
+    if (Press.wait(box, paint)) return;
+    const r = m.ramp, up = fn => v => { fn(v); changed(); paint(); };
+    fill(box,
+      h('div', { class:'row' },
+        !isSolo && field(m.sig.endsWith('8') ? 'Start BPM (eighth notes)' : 'Start BPM', number(m.bpm, 30, 300, up(v => m.bpm = v), { 'data-k':'bpm' })),
+        field('Time signature', select(m.sig, Object.keys(Logic.SIGS).map(x => [x, x]), up(v => { m.sig = v; m.accents = [...Logic.SIGS[v]]; }), { 'data-k':'sig' })),
+        field('Clicks', select(m.sub, SUBS(m.sig), up(v => m.sub = +v), { 'data-k':'sub' })),
+        isSolo && field('Click volume', h('input', { type:'range', min:0, max:1, step:.02, value:Store.data.settings.volume, 'data-k':'vol', oninput:e => { Store.data.settings.volume = +e.target.value; metro.setVolume(+e.target.value); Store.save(); } })),
+        isSolo && field('Piano volume', h('input', { type:'range', min:0, max:1, step:.02, value:Store.data.settings.pianoVolume, 'data-k':'pvol', oninput:e => { Store.data.settings.pianoVolume = +e.target.value; Piano.volume(+e.target.value); Store.save(); } }))),
+      h('div', {}, h('div', { class:'small dim' }, 'Select a beat to change it: diamond is accented, circle is normal, dashed is silent.'),
+        h('div', { class:'beats' }, m.accents.map((a, i) => h('button', { type:'button', class:'beat l' + a, 'data-k':'b' + i, 'aria-label':`Beat ${i + 1}: ${LEVEL[a]}`, title:LEVEL[a], onclick:up(() => m.accents[i] = (a + 2) % 3) })))),
+      h('div', { class:'row' },
+        field('Speed up', select(r.mode, [['bars','Every few bars'],['secs','Every few seconds'],...(isSolo ? [] : [['spread','Evenly over the exercise']]),['manual','Only when I choose']], up(v => r.mode = v), { 'data-k':'mode' })),
+        (r.mode === 'bars' || r.mode === 'secs') && field('Add BPM', number(r.step, 1, 50, up(v => r.step = v), { 'data-k':'step' })),
+        r.mode === 'bars' && field('Every (bars)', number(r.every, 1, 200, up(v => r.every = v), { 'data-k':'every' })),
+        r.mode === 'secs' && field('Every (seconds)', number(r.secs, 5, 3600, up(v => r.secs = v), { 'data-k':'secs' })),
+        r.mode !== 'manual' && field('Stop at BPM', number(r.target, 30, 300, up(v => r.target = v), { 'data-k':'target' }))),
+      isSolo && r.mode !== 'manual' && r.target <= m.bpm && h('p', { class:'small err' }, `The metronome starts at ${m.bpm} BPM, which is not below ${r.target}, so it will not speed up.`));
+  };
+  paint();
+  return box;
+}
+/* Guide text to page: plain lines are numbered steps, lines starting with | stay aligned, "Watch for:" and similar become labelled tips */
+function guideView(text) {
+  const out = []; let pre = null, ol = null, n = 0;
+  for (const raw of text.split('\n')) {
+    const line = raw.trimEnd(), tip = /^(Watch for|Easier|Harder|Tip): *(.+)$/.exec(line);
+    if (line[0] === '|') {
+      if (!pre) { pre = h('pre', { class:'tab', tabindex:0, role:'img', 'aria-label':'Chart' }); out.push(pre); ol = null; }
+      pre.append((pre.textContent ? '\n' : '') + line.replace(/^\|/, '')); continue;
+    }
+    pre = null;
+    if (!line.trim()) continue;
+    if (tip) { ol = null; out.push(h('p', { class:'tip-line' }, h('b', {}, tip[1]), tip[2][0].toUpperCase() + tip[2].slice(1))); continue; }
+    if (!ol) { ol = h('ol', { start:n + 1 }); out.push(ol); }
+    n++; ol.append(h('li', {}, line.trim()));
+  }
+  return h('div', { class:'guide' }, out);
+}
+function showGuide(i) {
+  const x = Store.routine().items[i];
+  dialog(x.name, h('div', { class:'stack' }, x.notes && h('p', { class:'dim', style:{ whiteSpace:'pre-wrap' } }, x.notes), guideView(guideOf(x)), x.pattern && (() => { const b = Music.build(x.pattern); return h('div', { class:'stack' }, h('p', { class:'dim' }, b.title), keyboard(b, 0, Store.data.settings.labels).el, Store.data.settings.staff && staff(b).el); })()),
+    close => [btn('Edit', () => { close(); editExercise(i); }), btn('Close', close, { class:'primary' })]);
+}
+function toggleGuide() { const st = Store.data.settings; st.guide = !st.guide; Store.save(); sdraw(); }
+/* The session as piano keys */
+function neck(items, limit, rest, now) {
+  const total = Logic.planned(items, rest), all = Math.max(total, limit), kids = [];
+  items.forEach((x, i) => {
+    const tag = h('span', { class:'tag' }, x.name), fillEl = now && h('div', { class:'fill', style:{ width:i < now.idx ? '100%' : '0' } });
+    if (now && i === now.idx) now.fill = fillEl;
+    kids.push(h('div', { class:now && i === now.idx ? 'now' : '', style:{ flexGrow:x.secs }, title:`${x.name}, ${Logic.fmt(x.secs)}` }, fillEl, tag));
+    if (i < items.length - 1) kids.push(h('div', { class:'wire', style:{ flexGrow:rest } }));
+  });
+  if (limit > total) kids.push(h('div', { class:'free', style:{ flexGrow:limit - total } }));
+  const el = h('div', { class:'neck' + (now ? ' slim' : ''), role:'img', 'aria-label':`${items.length} exercises, ${Logic.fmt(total)} of ${Logic.fmt(limit)} planned` }, kids);
+  if (total > limit) el.append(h('div', { class:'limit', title:'Session ends here', style:{ left:limit / all * 100 + '%' } }));
+  return el;
+}
+
+/* ===== PLAN SCREEN ===== */
+function viewPlan() {
+  const D = Store.data, r = Store.routine(), st = D.settings, total = Logic.planned(r.items, st.rest), limit = r.mins * 60, gap = limit - total;
+  const save = () => { Store.save(); draw(); };
+  const add = list => { D.routines.push(list); D.currentId = list.id; save(); };
+  const move = (a, b) => { if (b < 0 || b >= r.items.length) return; r.items.splice(b, 0, r.items.splice(a, 1)[0]); save(); };
+  const presets = [15, 30, 45, 60];
+  let from = null;
+  const rows = r.items.map((x, i) => {
+    const row = h('div', { class:'ex', ondragover:e => { if (from != null) { e.preventDefault(); row.classList.add('over'); } }, ondragleave:() => row.classList.remove('over'),
+        ondrop:e => { e.preventDefault(); if (from != null && from !== i) move(from, i); else row.classList.remove('over'); } },
+      h('span', { class:'grip', draggable:'true', title:'Drag to reorder', 'aria-hidden':'true', ondragstart:e => { from = i; row.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.name); }, ondragend:() => { from = null; row.classList.remove('drag'); } }, '⠿'),
+      h('div', { class:'grow' }, h('div', { class:'name' }, x.name),
+        h('div', { class:'small dim' }, [x.metro.on ? rampText(x.metro) : 'No metronome', x.metro.on && x.metro.sig, x.metro.on && x.prompt.on && 'random prompts', x.pattern && Music.build(x.pattern).title].filter(Boolean).join(' · '))),
+      h('div', { class:'len' }, Logic.fmt(x.secs)),
+      h('div', { class:'acts' },
+        guideOf(x) && btn('How to', () => showGuide(i), { class:'quiet', 'aria-label':'How to play ' + x.name, 'data-k':'hw' + x.id }),
+        iconBtn('up', 'Move up ' + x.name, () => move(i, i - 1), { disabled:i === 0 }),
+        iconBtn('down', 'Move down ' + x.name, () => move(i, i + 1), { disabled:i === r.items.length - 1 }),
+        iconBtn('edit', 'Edit ' + x.name, () => editExercise(i), { 'data-k':'ed' + x.id }),
+        iconBtn('copy', 'Duplicate ' + x.name, () => { r.items.splice(i + 1, 0, { ...structuredClone(x), id:Logic.uid() }); save(); }),
+        iconBtn('del', 'Delete ' + x.name, () => { r.items.splice(i, 1); save(); toast('Exercise deleted.', 'Undo', () => { r.items.splice(i, 0, x); save(); }); })));
+    return row;
+  });
+  return h('div', { class:'plan' },
+    h('aside', {}, h('h2', {}, 'Routines'),
+      D.routines.map(q => h('button', { class:'rt', 'aria-pressed':String(q === r), 'data-k':'r' + q.id, onclick:() => { D.currentId = q.id; save(); } }, q.name, h('span', {}, `${q.mins} min, ${q.items.length} ${q.items.length === 1 ? 'exercise' : 'exercises'}`))),
+      h('button', { class:'quiet', style:{ textAlign:'left' }, onclick:() => { add(Logic.normRoutine({ name:'New routine', mins:30 })); const t = $('.title'); t.focus(); t.select(); } }, '+ New routine')),
+    h('div', { class:'stack' },
+      h('div', { class:'row mid' },
+        h('div', { class:'grow', style:{ flexBasis:'240px' } }, h('input', { class:'title', type:'text', maxlength:80, 'aria-label':'Routine name', 'data-k':'title', value:r.name, onchange:e => { r.name = e.target.value.trim() || r.name; save(); } })),
+        btn('Duplicate', () => add({ ...structuredClone(r), id:Logic.uid(), name:r.name + ' copy' }), { class:'quiet' }),
+        btn('Delete', () => {
+          const i = D.routines.indexOf(r), only = D.routines.length === 1;
+          D.routines.splice(i, 1); if (only) D.routines.push(Logic.normRoutine({ name:'New routine', mins:30 }));
+          D.currentId = D.routines[Math.max(0, i - 1)].id; save();
+          toast('Routine deleted.', 'Undo', () => { if (only) D.routines.pop(); D.routines.splice(i, 0, r); D.currentId = r.id; save(); });
+        }, { class:'quiet' }),
+        btn(active() ? 'Back to practice' : 'Start practice', () => active() ? go('practice') : Session.start(), { class:'primary' })),
+      h('div', { class:'row mid' }, h('span', {}, 'Session length'),
+        h('div', { class:'seg' }, presets.map(m => h('button', { 'aria-pressed':String(r.mins === m), 'data-k':'p' + m, onclick:() => { r.mins = m; save(); } }, m))),
+        h('label', { class:'c' }, number(r.mins, 1, 480, v => { r.mins = v; save(); }, { 'data-k':'mins', 'aria-label':'Session length in minutes' }), 'minutes')),
+      neck(r.items, limit, st.rest),
+      h('div', { class:'row mid' },
+        h('p', { class:'grow' + (gap < 0 ? ' err' : '') }, !r.items.length ? 'Nothing planned yet.' : gap < 0 ? `${Logic.fmt(total)} planned. That is ${Logic.fmt(-gap)} too long, so the session will end before the last exercise does.` : `${Logic.fmt(total)} of ${Logic.fmt(limit)} planned` + (st.rest && r.items.length > 1 ? ', including rests.' : '.') + (gap ? ` ${Logic.fmt(gap)} free.` : '')),
+        btn('Fit to session', () => {
+          const f = Logic.fit(r.items.map(x => x.secs), limit, st.rest);
+          if (!f) { toast('There are too many exercises for this session length. Remove some or make the session longer.'); return; }
+          const old = r.items.map(x => x.secs);
+          r.items.forEach((x, i) => x.secs = f[i]); save();
+          toast('Exercise times changed to fill the session.', 'Undo', () => { old.forEach((v, i) => { if (r.items[i]) r.items[i].secs = v; }); save(); });
+        }, { disabled:!r.items.length || Math.abs(gap) < 5, 'data-k':'fit' })),
+      h('div', {}, rows),
+      h('div', {}, btn('Add exercise', () => editExercise(null), { 'data-k':'add' })),
+      h('div', { class:'row', style:{ marginTop:'12px' } },
+        field('Rest between (seconds)', number(st.rest, 0, 300, v => { st.rest = v; save(); }, { 'data-k':'rest' })),
+        field('Count-in', select(st.countIn, [[0,'None'],[1,'1 bar'],[2,'2 bars']], v => { st.countIn = +v; save(); }, { 'data-k':'ci' })),
+        h('div', { style:{ paddingBottom:'9px' } }, check('Start the next exercise automatically', st.auto, v => { st.auto = v; save(); }, { 'data-k':'auto' })))));
+}
+function editExercise(i) {
+  const r = Store.routine(), isNew = i == null;
+  const x = isNew ? Logic.normEx({ name:'New', secs:300 }) : structuredClone(r.items[i]);
+  if (isNew) x.name = '';
+  const err = h('p', { class:'err', role:'alert' }), mBox = h('div', { class:'stack' }), pBox = h('div', { class:'row' }), dBox = h('div', { class:'stack' });
+  const name = h('input', { type:'text', value:x.name, maxlength:120, style:{ width:'100%' }, placeholder:'e.g. D major scale' });
+  const guideBox = h('textarea', { rows:8, maxlength:6000, wrap:'off', style:{ width:'100%', font:'14px/1.4 Consolas, monospace' }, 'aria-label':'How to play it', value:guideOf(x) });
+  let min = Math.floor(x.secs / 60), sec = x.secs % 60;
+  const paintP = () => fill(pBox, x.prompt.on && [
+    field('Choose from', select(x.prompt.pool, Object.entries(Logic.POOLS).map(([k, v]) => [k, v[0]]), v => { x.prompt.pool = v; paintP(); }, { 'data-k':'pool' })),
+    field('New one every (bars)', number(x.prompt.every, 1, 64, v => x.prompt.every = v)),
+    x.prompt.pool === 'custom' && field('Items, separated by commas', h('input', { type:'text', value:x.prompt.custom, placeholder:'C, Am7, F/A', maxlength:1000, oninput:e => x.prompt.custom = e.target.value }))]);
+  const paintM = () => { fill(mBox, check('Use the metronome', x.metro.on, v => { x.metro.on = v; paintM(); }, { 'data-k':'on' }),
+    x.metro.on && metroFields(x.metro, () => {}), x.metro.on && check('Call out random keys or chords', x.prompt.on, v => { x.prompt.on = v; paintP(); }, { 'data-k':'pr' }), x.metro.on && pBox); paintP(); };
+  const paintD = () => fill(dBox, h('div', { class:'row' }, field('Keyboard and staff show', select(x.pattern ? x.pattern.type : '', [['','Nothing'], ...Object.entries(Music.TYPES)], v => { x.pattern = Music.norm(v ? { ...(x.pattern || {}), type:v } : null); paintD(); }, { 'data-k':'dt' }))), x.pattern && patternFields(() => x.pattern, d => { x.pattern = d; }));
+  paintM(); paintD();
+  const form = h('div', { class:'stack' }, field('Name', name),
+    h('div', { class:'row' }, field('Minutes', number(min, 0, 180, v => min = v)), field('Seconds', number(sec, 0, 59, v => sec = v))),
+    h('fieldset', {}, h('legend', {}, 'Metronome'), mBox), h('fieldset', {}, h('legend', {}, 'Pattern'), dBox),
+    h('fieldset', {}, h('legend', {}, 'How to play it'), h('p', { class:'small dim', style:{ marginBottom:'8px' } }, 'One step per line. Start a line with "Watch for:", "Easier:" or "Harder:" for a tip. Lines that start with | stay lined up, for rhythm charts.'), guideBox),
+    h('fieldset', {}, h('legend', {}, 'Notes'), h('textarea', { rows:3, maxlength:2000, style:{ width:'100%' }, 'aria-label':'Notes', value:x.notes, oninput:e => x.notes = e.target.value })), err);
+  const d = dialog(isNew ? 'Add exercise' : 'Edit exercise', form, close => [btn('Cancel', close), btn(isNew ? 'Add exercise' : 'Save changes', () => {
+    x.name = name.value.trim(); x.secs = min * 60 + sec;
+    const g = guideBox.value.trimEnd();
+    x.guide = g === builtIn(x.name) || (isNew && !g) ? null : g;       // a renamed exercise keeps its guide
+    const m = x.metro, bad = !x.name ? 'Give the exercise a name.' : x.secs < 10 ? 'Make the exercise at least 10 seconds long.'
+      : m.on && m.ramp.mode !== 'manual' && m.ramp.target <= m.bpm ? 'Set "Stop at BPM" higher than the start BPM, or choose "Only when I choose".'
+      : m.on && x.prompt.on && !Logic.poolOf(x.prompt).length ? 'Add at least one item to your own list of prompts.' : '';
+    if (bad) { err.textContent = bad; err.scrollIntoView({ block:'nearest' }); return; }
+    if (isNew) r.items.push(Logic.normEx(x)); else r.items[i] = Logic.normEx(x);
+    Store.save(); close(); draw();
+  }, { class:'primary' })]);
+  name.focus();
+  return d;
+}
+
+/* ===== PRACTICE SCREEN ===== */
+function entryRow(e, done) {
+  return h('div', { class:'entry' },
+    h('div', { class:'grow' }, h('div', {}, e.name), h('div', { class:'small dim' }, Logic.fmt(e.secs) + (e.endBpm ? `, ended at ${e.endBpm} BPM` : '') + (e.acc == null ? '' : `, ${e.acc}% right, ${lateText(e.late)}`) + (e.completed ? '' : ', stopped early'))),
+    e.endBpm && h('label', { class:'c small' }, 'Clean at', h('input', { type:'number', min:30, max:300, value:e.clean, placeholder:'BPM', 'data-k':'e' + e.id, onchange:v => { e.clean = Logic.bpmOrNull(v.target.value); v.target.value = e.clean == null ? '' : e.clean; Store.save(); if (done) done(); } })),
+    h('input', { type:'text', value:e.note, maxlength:500, placeholder:'Note', 'aria-label':'Note for ' + e.name, 'data-k':'t' + e.id, onchange:v => { e.note = v.target.value; Store.save(); } }));
+}
+let reviewFor = null;
+function drawReview() {                                                // kept apart so typing survives the change to the next exercise
+  const el = live.review, e = S.review;
+  if (!el) return;
+  if (!e) { el.replaceChildren(); reviewFor = null; return; }
+  if (reviewFor === e.id && el.childNodes.length) return;
+  reviewFor = e.id;
+  const checked = e.acc != null, bpm = e.endBpm && h('input', { type:'number', min:30, max:300, value:checked ? S.sug || '' : e.endBpm, placeholder:'BPM', 'aria-label':'Clean BPM' })   /* when MIDI checked it: the fastest loop that was at least 95% right */, note = h('input', { type:'text', placeholder:'Add a note (optional)', 'aria-label':'Note', maxlength:500, style:{ flex:'1 1 180px' }, oninput:() => { e.note = note.value.trim(); Store.save(); } });
+  const close = () => { S.review = null; drawReview(); };
+  const save = clean => { if (clean) e.clean = Logic.bpmOrNull(bpm.value); e.note = note.value.trim(); Store.save(); close(); };
+  el.replaceChildren(h('div', { class:'row mid' }, h('span', {}, checked && `${e.acc}% right, ${lateText(e.late)}. `, e.endBpm ? `Was "${e.name}" clean at` : `Done: "${e.name}"`), bpm, e.endBpm && 'BPM?', note,
+    e.endBpm ? btn('Yes, log it', () => save(true), { class:'primary' }) : btn('Save note', () => save(false)), btn(e.endBpm ? 'Not yet' : 'Close', () => save(false), { class:'quiet' })));
+}
+function viewPractice() {
+  live = {};
+  if (S.status === 'idle') {
+    const r = Store.routine();
+    return h('div', { class:'stage' }, h('div', { class:'name' }, r.name),
+      h('p', { class:'dim' }, r.items.length ? `${r.mins} minute session with ${r.items.length} ${r.items.length === 1 ? 'exercise' : 'exercises'}. First up: ${r.items[0].name}.` : 'This routine has no exercises yet.'),
+      neck(r.items, r.mins * 60, Store.data.settings.rest),
+      h('div', { class:'ctl' }, r.items.length ? btn('Start practice', () => Session.start(), { class:'primary' }) : btn('Add exercises', () => go('plan'), { class:'primary' })));
+  }
+  if (S.status === 'done') {
+    const es = S.record.entries, secs = es.reduce((a, e) => a + e.secs, 0);
+    return h('div', { class:'stage' }, h('div', { class:'name' }, es.length ? `${Logic.fmt(secs)} practised` : 'Session ended'),
+      h('p', { class:'dim' }, es.length ? 'Fill in the fastest tempo you played cleanly. Leave it empty if you are not there yet.' : 'Nothing was logged, because no exercise ran for 5 seconds.'),
+      h('div', {}, es.map(e => entryRow(e))),
+      h('div', { class:'ctl' }, btn('See progress', () => { S = IDLE; go('progress'); }, { class:'primary' }), btn('Back to plan', () => { S = IDLE; go('plan'); })));
+  }
+  const x = item(), m = x.metro, rest = Session.resting() || (S.status === 'timeup' && S.back === 'rest'), up = S.items[S.idx + 1], paused = S.status === 'paused';
+  live.now = { idx:S.idx };
+  const top = h('div', { class:'stack', style:{ gap:'8px' } }, neck(S.items, S.limit, Store.data.settings.rest, live.now),
+    h('div', { class:'row mid small dim' }, h('span', { class:'grow' }, `Exercise ${S.idx + 1} of ${S.items.length}` + (rest ? '' : up ? `. Up next: ${up.name}` : ', the last one')), live.left = h('span', {})));
+  live.review = h('div', { class:'card' }); reviewFor = null;
+  if (S.status === 'timeup') return h('div', { class:'stage' }, top, h('div', { class:'name' }, 'Session time is up'),
+    h('p', { class:'dim' }, rest ? `Next would be ${up.name}.` : `You were on ${x.name}, with ${Logic.fmt(S.dur - S.ex)} left.`),
+    h('div', { class:'ctl' }, btn('Finish', () => Session.quit(), { class:'primary' }), btn('Keep going', () => Session.keepGoing())), live.review);
+  const ctl = h('div', { class:'ctl' },
+    btn(rest ? 'Start next' : paused ? 'Resume' : 'Pause', () => Session.toggle(), { class:'primary', 'data-k':'go' }),
+    rest && S.restLeft != null && btn(paused ? 'Resume rest' : 'Pause rest', () => { if (paused) { S.status = 'rest'; S.last = performance.now(); draw(); } else Session.pause(); }, { 'data-k':'pr' }),
+    btn(rest ? 'Repeat' : 'Previous', () => Session.prev(), { 'data-k':'prev' }), !rest && btn(up ? 'Skip' : 'Finish', () => Session.next(), { 'data-k':'next' }),
+    !rest && btn('+1 min', () => { S.dur += 60; item().secs += 60; draw(); }, { 'data-k':'min' }),
+    !rest && m.on && x.prompt.on && btn(x.prompt.answer ? 'Hide answer' : 'Show answer', toggleAnswer, { 'data-k':'ans' }),
+    guideOf(rest ? up : x) && btn(Store.data.settings.guide ? 'Hide how-to' : 'How to play', toggleGuide, { 'data-k':'how' }),
+    h('span', { class:'grow' }), btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', fullscreen, { 'data-k':'fs' }), btn('End session', () => Session.quit(), { class:'quiet' }));
+  const guide = g => Store.data.settings.guide && guideOf(g) && guideView(guideOf(g));
+  if (rest) return h('div', { class:'stage' }, top, h('div', { class:'dim', style:{ fontSize:'22px' } }, 'Next up'), h('div', { class:'name' }, up.name),
+    up.notes && h('p', { class:'dim' }, up.notes),
+    h('div', { class:'big' }, h('div', {}, live.time = h('div', { class:'n' }), h('div', { class:'cap' }, S.restLeft == null ? 'Start when you are ready' : paused ? 'Rest paused' : 'Rest'))), ctl, live.review, guide(up));
+  const r = S.ramper;
+  return h('div', { class:'stage' }, top, h('div', { class:'name' }, x.name),
+    h('div', { class:'big' },
+      h('div', {}, live.time = h('div', { class:'n', role:'timer' }), live.state = h('div', { class:'cap' })),
+      m.on && x.prompt.on && h('div', { class:'prompt' }, live.cur = h('b', {}, S.prompt ? S.prompt.cur : '…'), live.nxt = h('span', {}, S.prompt && S.prompt.next ? 'Next: ' + S.prompt.next : '')),
+      m.on && h('div', { class:'bpm' }, live.bpm = h('div', { class:'n' }), live.cap = h('div', { class:'cap' }))),
+    m.on && h('div', { class:'row mid tempo' }, live.beats = beatRow(m.accents), h('div', { class:'ctl' }, [-5, -1, 1, 5].map(d => btn((d > 0 ? '+' : '−') + Math.abs(d), () => Tempo.nudge(d), { 'aria-label':`${d > 0 ? 'Raise' : 'Lower'} tempo by ${Math.abs(d)}`, 'data-k':'n' + d })),
+      btn('Tap', () => Tempo.tap(), { 'data-k':'tap' }), btn('Drop back', () => Tempo.dropBack(), { 'data-k':'db' }), r.held && btn('Resume speed-up', () => Tempo.resume(), { class:'primary', style:{ minHeight:'40px', fontSize:'16px' } }))),
+    ctl, live.review,
+    m.on && x.prompt.on && x.prompt.answer && (live.answer = h('div', {})),
+    x.pattern && patternPanel(x.pattern, p => { x.pattern = p; Player.use(p); draw(); }),
+    x.notes && h('p', { style:{ whiteSpace:'pre-wrap' } }, x.notes), guide(x));
+}
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Full screen is not available here.'));
+}
+
+/* ===== PROGRESS SCREEN ===== */
+const openDays = new Set();
+const when = ts => new Date(ts).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' });
+function viewProgress() {
+  const D = Store.data, es = D.sessions.flatMap(x => x.entries), now = Date.now(), wk = Logic.weekStart(now), by = new Map();
+  for (const e of es) {
+    const k = e.name.trim().toLowerCase(), o = by.get(k) || { k, name:e.name, n:0, secs:0, best:null, pts:[] };
+    o.name = e.name; o.n++; o.secs += e.secs;
+    if (e.clean) { o.best = Math.max(o.best || 0, e.clean); o.pts.push({ t:e.ts, v:e.clean }); }
+    by.set(k, o);
+  }
+  const list = [...by.values()].sort((a, b) => b.secs - a.secs);
+  const sel = list.find(o => o.k === chartName) || list.find(o => o.pts.length) || list[0];
+  const days = Logic.streak(es.map(e => e.ts), now), week = es.filter(e => e.ts >= wk).reduce((a, e) => a + e.secs, 0);
+  const file = h('input', { type:'file', accept:'.json,application/json', hidden:true, onchange:e => { const f = e.target.files[0]; e.target.value = ''; if (f) f.text().then(importText, () => toast('That file could not be read.')); } });
+  const backup = h('div', { class:'stack', style:{ gap:'10px' } }, h('h2', {}, 'Backup'), h('p', { class:'dim' }, 'Everything is stored in this browser only. Clearing its browsing data erases it, so export a copy now and then.'),
+    h('div', { class:'row' }, btn('Export backup', exportData), btn('Import backup', () => file.click(), { disabled:active() }), file));
+  if (!es.length) return h('div', { class:'stack', style:{ gap:'32px' } }, h('div', { class:'stack' }, h('h1', {}, 'No practice logged yet'), h('p', { class:'dim' }, 'Finish an exercise and it shows up here, with your streak and best clean tempos.'), h('div', {}, btn('Go to practice', () => go('practice'), { class:'primary' }))), backup);
+  const chart = h('div', { class:'chart' });
+  requestAnimationFrame(() => drawChart(chart, sel)); live.chart = () => drawChart(chart, sel);
+  return h('div', { class:'stack', style:{ gap:'36px' } },
+    h('div', { class:'stats' }, h('div', {}, h('b', {}, days), days === 1 ? 'day in a row' : 'days in a row'), h('div', {}, h('b', {}, Math.round(week / 60)), 'minutes since Monday'), h('div', {}, h('b', {}, D.sessions.length), D.sessions.length === 1 ? 'session' : 'sessions')),
+    h('section', { class:'stack' }, h('h2', {}, `${sel.name}: clean tempo over time`), chart),
+    h('section', { class:'scroll' }, h('h2', {}, 'Exercises'), h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Select one to chart it'), h('th', { class:'num' }, 'Best clean BPM'), h('th', { class:'num' }, 'Times'), h('th', { class:'num' }, 'Minutes'))),
+      h('tbody', {}, list.map(o => h('tr', {}, h('td', {}, h('button', { class:'quiet', 'aria-pressed':String(o === sel), 'data-k':'c' + o.k, onclick:() => { chartName = o.k; draw(); } }, o.name)), h('td', { class:'num' }, o.best || '–'), h('td', { class:'num' }, o.n), h('td', { class:'num' }, o.secs < 60 ? '<1' : Math.round(o.secs / 60))))))),
+    h('section', {}, h('h2', { style:{ marginBottom:'10px' } }, 'History'), [...D.sessions].reverse().map(x => h('details', { open:openDays.has(x.id), ontoggle:e => e.target.open ? openDays.add(x.id) : openDays.delete(x.id) },
+      h('summary', {}, `${when(x.ts)}: ${x.routine}, ${Logic.fmt(x.entries.reduce((a, e) => a + e.secs, 0))}`),
+      x.entries.map(e => entryRow(e, draw)),
+      x !== S.record && btn('Delete this session', () => { const i = D.sessions.indexOf(x); D.sessions.splice(i, 1); Store.save(); draw(); toast('Session deleted.', 'Undo', () => { D.sessions.splice(i, 0, x); Store.save(); draw(); }); }, { class:'quiet' })))),
+    backup);
+}
+function drawChart(box, o) {
+  if (!box.isConnected) return;
+  const p = [...o.pts].sort((a, b) => a.t - b.t);
+  if (!p.length) { box.replaceChildren(h('p', { class:'dim' }, 'No clean tempo logged for this exercise yet. Log one after you practise it, or add it under History.')); return; }
+  const W = Math.max(280, box.clientWidth), H = 230, L = 42, R = 46, T = 18, B = 30, vs = p.map(x => x.v);
+  const span = Math.max(...vs) - Math.min(...vs), step = span > 100 ? 50 : span > 40 ? 20 : 10, lo = Math.floor((Math.min(...vs) - 1) / step) * step, hi = Math.ceil((Math.max(...vs) + 1) / step) * step;
+  const X = i => p.length === 1 ? (L + W - R) / 2 : L + 8 + (p[i].t - p[0].t) / (p.at(-1).t - p[0].t || 1) * (W - L - R - 8), Y = v => T + (hi - v) / (hi - lo) * (H - T - B), kids = [];
+  for (let v = lo; v <= hi; v += step) kids.push(s('line', { x1:L, x2:W - R, y1:Y(v), y2:Y(v), stroke:'#34383d' }), s('text', { x:L - 8, y:Y(v) + 5, 'text-anchor':'end', 'font-size':14, fill:'#aeaea8' }, v));
+  if (p.length > 1) kids.push(s('path', { d:p.map((x, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(x.v)).join(''), fill:'none', stroke:'#ffb224', 'stroke-width':2, 'stroke-linejoin':'round' }));
+  const dots = p.map((x, i) => s('circle', { cx:X(i), cy:Y(x.v), r:4.5, fill:'#ffb224', stroke:'#111214', 'stroke-width':2 }));
+  kids.push(...dots, s('text', { x:X(p.length - 1) + 10, y:Y(p.at(-1).v) + 5, 'font-size':16, 'font-weight':600, fill:'#f3f1ea' }, p.at(-1).v));
+  const short = t => new Date(t).toLocaleDateString(undefined, { day:'numeric', month:'short' });
+  kids.push(s('text', { x:X(0), y:H - 6, 'text-anchor':p.length === 1 ? 'middle' : 'start', 'font-size':14, fill:'#aeaea8' }, short(p[0].t)));
+  if (p.length > 1 && short(p[0].t) !== short(p.at(-1).t)) kids.push(s('text', { x:X(p.length - 1), y:H - 6, 'text-anchor':'end', 'font-size':14, fill:'#aeaea8' }, short(p.at(-1).t)));
+  const cross = s('line', { y1:T, y2:H - B, stroke:'#6d737b', visibility:'hidden' }), tip = h('div', { class:'tip', hidden:true });
+  const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+  const svg = s('svg', { viewBox:`0 0 ${W} ${H}`, height:H, role:'img', 'aria-label':`Clean tempo for ${o.name}: ` + p.map(x => `${short(x.t)} ${x.v} BPM`).join(', '), onpointerleave:hide, onpointermove:e => {
+    const mx = e.clientX - svg.getBoundingClientRect().left; let i = 0;
+    p.forEach((_, j) => { if (Math.abs(X(j) - mx) < Math.abs(X(i) - mx)) i = j; });
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.textContent = `${p[i].v} BPM, ${when(p[i].t)}`; tip.style.left = Logic.clamp(X(i), 80, W - 80) + 'px'; tip.style.top = Math.max(36, Y(p[i].v)) + 'px';
+  } }, cross, kids);
+  box.replaceChildren(svg, tip);
+}
+function exportData() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(Store.data, null, 1)], { type:'application/json' }));
+  const a = h('a', { href:url, download:`piano-practice-${Logic.dayKey(Date.now())}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function importText(text) {
+  let d;
+  try { d = JSON.parse(text); } catch {}
+  if (!d || d.app !== 'piano-practice' || !Array.isArray(d.routines) || !Array.isArray(d.sessions)) { toast('That file is not a piano practice backup. Nothing was changed.'); return; }
+  d = Logic.normData(d);
+  const old = Store.data, use = n => { Solo.stop(); Store.data = n; metro.setVolume(n.settings.volume); Store.save(); draw(); toast('Backup imported.', 'Undo', () => { Solo.stop(); Store.data = old; metro.setVolume(old.settings.volume); Store.save(); draw(); }); };
+  dialog('Import backup', h('p', {}, `The file has ${d.routines.length} routines and ${d.sessions.length} sessions. Add them to what you have, or replace everything here?`),
+    close => [btn('Cancel', close), btn('Replace everything', () => { close(); use(d); }), btn('Add to what I have', () => { close(); use(Logic.merge(old, d)); }, { class:'primary' })]);
+}
+
+/* ===== REFERENCE SCREEN ===== */
+function viewReference() {
+  const r = Store.routine(), p = refPattern, set = v => { refPattern = v; draw(); };
+  const to = r.items.length && select(r.items[0].id, r.items.map(x => [x.id, x.name]), () => {}, { 'data-k':'to' });
+  return h('div', { class:'stack', style:{ gap:'22px' } },
+    h('div', { class:'row' }, field('Show', select(p.type, Object.entries(Music.TYPES), v => set(Music.norm({ ...p, type:v })), { 'data-k':'rt' })), patternFields(() => refPattern, set)),
+    patternPanel(p, set, true),
+    to && h('div', { class:'row' }, field('Use this pattern in an exercise', to), btn('Attach', () => { const x = r.items.find(q => q.id === to.value); if (x) { x.pattern = { ...refPattern }; Store.save(); toast(`Attached to "${x.name}".`); } })));
+}
+
+/* ===== DOCK: standalone metronome, or a session summary on other screens ===== */
+function drawDock() {
+  if (Press.wait('dock', drawDock)) return;
+  const el = $('#dock'); dockLive = {};
+  if (view === 'practice' && S.status !== 'idle') { fill(el); return; }
+  if (active()) {
+    fill(el, h('div', { class:'mini' }, dockLive.mini = h('span', { class:'grow' }), btn(S.status === 'paused' ? 'Resume' : S.status === 'rest' ? 'Start next' : 'Pause', () => Session.toggle(), { 'data-k':'dgo', disabled:S.status === 'timeup' }), btn('Back to practice', () => go('practice'), { class:'primary' })));
+    return;
+  }
+  const m = Solo.cfg(), r = solo.on && solo.ramper;
+  fill(el,
+    solo.open && h('div', { class:'opts', style:{ paddingTop:'16px' } }, metroFields(m, () => Solo.changed(), true)),
+    h('div', { class:'bar' }, btn(solo.on ? 'Stop' : 'Metronome', () => Solo.toggle(), { class:solo.on ? 'primary' : null, style:{ minWidth:'120px' }, 'data-k':'solo' }),
+      btn('−', () => Tempo.nudge(-1), { 'aria-label':'Lower tempo by 1', 'data-k':'d-' }), dockLive.bpm = h('span', { class:'bpm' }), btn('+', () => Tempo.nudge(1), { 'aria-label':'Raise tempo by 1', 'data-k':'d+' }),
+      btn('Tap', () => Tempo.tap(), { 'data-k':'dtap' }), dockLive.beats = beatRow(m.accents),
+      h('span', { class:'small dim grow' }, m.ramp.mode !== 'manual' && m.ramp.target > m.bpm ? rampText(m) : m.sig.endsWith('8') ? 'Counting eighth notes' : ''),
+      r && m.ramp.mode !== 'manual' && (r.held ? btn('Resume speed-up', () => Tempo.resume(), { 'data-k':'dr' }) : btn('Drop back', () => Tempo.dropBack(), { 'data-k':'dr' })),
+      btn(solo.open ? 'Hide settings' : 'Settings', () => { solo.open = !solo.open; drawDock(); }, { class:'quiet', 'aria-expanded':String(solo.open), 'data-k':'dset' })));
+  updateLive();
+}
+
+/* ===== LIVE UPDATES ===== */
+function lightBeat(row, ev) {
+  if (!row) return;
+  row.classList.toggle('ci', ev.ci);
+  [...row.children].forEach((b, i) => b.classList.toggle('on', i === ev.beat));
+}
+function updateLive() {
+  if (active()) {
+    const rest = Session.resting(), left = S.dur - S.ex, st = S.status;
+    if (live.time) setText(live.time, rest ? (S.restLeft == null ? '–' : Math.ceil(Math.max(0, S.restLeft))) : Logic.fmt(Math.ceil(left - .001)));
+    const sess = S.limit - S.elapsed;
+    setText(live.left, S.over || sess < 0 ? `${Logic.fmt(Math.abs(sess))} ${sess < 0 ? 'past your session length' : 'left in session'}` : `${Logic.fmt(Math.ceil(sess - .001))} left in session`);
+    if (live.now && live.now.fill) live.now.fill.style.width = (S.ex / S.dur * 100).toFixed(1) + '%';
+    setText(live.state, st === 'countin' ? 'Count-in' : st === 'paused' ? 'Paused' : 'left');
+    if (live.bpm) {
+      setText(live.bpm, metro.bpm);
+      const r = S.ramper, m = item().metro;
+      setText(live.cap, metro.quiet() ? 'Wait for me: click is off' : bpmUnit(m.sig) + (r.r.mode === 'manual' ? '' : r.held ? ', speed-up on hold' : metro.bpm >= r.r.target ? ', at target' : `, target ${r.r.target}`));
+    }
+    const label = rest ? 'Rest' : `${Logic.fmt(Math.ceil(left - .001))} ${item().name}`;
+    if (dockLive.mini) setText(dockLive.mini, st === 'timeup' ? 'Session time is up' : st === 'paused' ? label + ' (paused)' : label);
+    if (document.title !== label) document.title = label;
+  } else if (dockLive.bpm) setText(dockLive.bpm, Tempo.get());
+}
+function loop() {
+  metro.tick();
+  Session.tick();
+  for (const ev of metro.heard()) {
+    if (ev.note) { lightNote(ev.note); continue; }
+    if (ev.end) { Listen.stop(); break; }
+    if (!metro.quiet()) lightBeat(active() ? live.beats : dockLive.beats, ev);
+    if (ev.info && live.cur) { if (live.answer && live.shown !== ev.info.cur) { live.shown = ev.info.cur; drawAnswer(ev.info.cur); } setText(live.cur, ev.info.cur); setText(live.nxt, ev.info.next ? 'Next: ' + ev.info.next : ''); }
+  }
+  Check.sweep();
+  if (live.score) setText(live.score, scoreText());
+  if (active() || solo.on) updateLive();
+}
+function scoreText() {
+  const mode = Check.mode();
+  if (mode === 'wait') return `Play the marked keys. Times through: ${Check.rounds}. Wrong notes: ${Check.errors}.`;
+  if (mode !== 'time' || (!metro.running && !Check.score())) return '';
+  const sc = Check.score();
+  return sc ? `${sc.acc}% right, ${lateText(sc.late)}` + (Check.best ? `. Fastest clean loop: ${Check.best} BPM` : '') : 'Play along with the lights. Scoring starts with your first note.';
+}
+metro.quiet = () => active() && Check.mode() === 'wait';              // "Wait for me" has no tempo, so the click is silent
+
+/* ===== NAVIGATION, SHORTCUTS, START-UP ===== */
+const VIEWS = { plan:['Plan', viewPlan], practice:['Practice', viewPractice], progress:['Progress', viewProgress], reference:['Reference', viewReference] };
+function draw() {
+  if (Press.wait('draw', draw)) return;
+  fill($('#nav'), Object.entries(VIEWS).map(([k, v]) => h('button', { 'aria-current':k === view ? 'page' : null, 'data-k':'v' + k, onclick:() => go(k) }, v[0])));
+  live = {};
+  const keep = view === 'practice' && S.review && reviewFor === S.review.id ? $('main .card') : null;   // half-typed note
+  const focus = keep && keep.contains(document.activeElement) ? document.activeElement : null;
+  const el = VIEWS[view][1]();
+  fill($('#main'), el);
+  if (keep && live.review) { live.review.replaceWith(keep); live.review = keep; reviewFor = S.review.id; if (focus) focus.focus({ preventScroll:true }); }
+  else drawReview();
+  if (live.answer) { live.shown = S.prompt && S.prompt.cur; drawAnswer(live.shown); }
+  drawDock(); updateLive(); showTarget();
+}
+function go(v) { if (view === 'practice' && S.status === 'done' && v !== 'practice') S = IDLE; if (view === 'reference' && v !== view) Listen.stop(); view = v; draw(); scrollTo(0, 0); }
+function help() {
+  const keys = [['Space','Start or pause'],['↑ ↓','Tempo by 1 (hold Shift for 5)'],['← → or Page Up, Page Down','Previous or next exercise'],['T','Tap tempo'],['B','Drop back and hold the speed-up'],['L','Listen: hear the pattern played'],['A','Show or hide the answer to a prompt'],['G','Show or hide how to play'],['F','Full screen'],['?','Show this list']];
+  dialog('Keyboard shortcuts', h('div', { class:'stack' }, h('table', {}, h('tbody', {}, keys.map(([k, t]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, t))))), h('p', { class:'dim' }, 'Bluetooth page-turn pedals that send arrow or Page Up and Page Down keys work too.')), close => btn('Close', close, { class:'primary' }));
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); }, true);   // so Space pauses instead of pressing the last clicked button
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || document.querySelector('dialog[open]')) return;
+  const t = e.target, tag = t.tagName;
+  if (tag === 'INPUT' && t.type !== 'checkbox' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const press = e.key === ' ' && (tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'INPUT');
+  if (press) return;
+  const prac = view === 'practice', run = active();
+  const act = {
+    ' ': () => { if (run) { if (S.status !== 'timeup') Session.toggle(); } else if (prac) { if (S.status === 'idle') Session.start(); } else Solo.toggle(); },
+    ArrowUp: (prac || solo.on) && (() => Tempo.nudge(e.shiftKey ? 5 : 1)), ArrowDown: (prac || solo.on) && (() => Tempo.nudge(e.shiftKey ? -5 : -1)),
+    ArrowLeft: prac && run && (() => Session.prev()), PageUp: prac && run && (() => Session.prev()),
+    ArrowRight: prac && run && (() => Session.next()), PageDown: prac && run && (() => Session.next()),
+    t: () => Tempo.tap(), b: () => Tempo.dropBack(), f: fullscreen, g: prac && run && toggleGuide, a: prac && run && item().prompt.on && !Session.resting() && toggleAnswer,
+    l: (prac && run && item().pattern && item().metro.on && !Session.resting() || view === 'reference' && !run) && (() => Listen.toggle(!run)), '?': help,
+  }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (!act) return;
+  e.preventDefault();
+  if (e.repeat && !e.key.startsWith('Arrow') || e.repeat && /Left|Right/.test(e.key)) return;
+  act();
+});
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('full', !!document.fullscreenElement); draw(); });
+document.addEventListener('visibilitychange', () => { metro.tick(); if (!document.hidden && Wake.want) Wake.on(); });
+addEventListener('beforeunload', e => { if (active()) e.preventDefault(); });
+addEventListener('resize', () => { if (live.chart) live.chart(); });
+addEventListener('storage', e => {                                     // the app is open in another tab
+  if (e.key !== KEY || !e.newValue) return;
+  let d; try { d = Logic.normData(JSON.parse(e.newValue)); } catch { return; }
+  if (active() || solo.on) { const ids = new Set(Store.data.sessions.map(x => x.id)); Store.data.sessions.push(...d.sessions.filter(x => !ids.has(x.id))); }
+  else if (S.status === 'idle' && !document.querySelector('dialog[open]')) { Store.data = d; draw(); }
+});
+$('#helpBtn').addEventListener('click', help);
+Store.load();
+metro.volume = Store.data.settings.volume;
+if (navigator.permissions && navigator.requestMIDIAccess) navigator.permissions.query({ name:'midi' }).then(p => { if (p.state === 'granted') Midi.connect(true); }, () => {});   // already allowed: reconnect without asking
+Ticker.fns.add(loop); Ticker.init();
+draw();
+</script>
+</body>
+</html>
